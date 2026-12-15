@@ -6,10 +6,12 @@ import { progressAt, stillProgress } from './fracture.js';
 import { BrickPanel, BRICK_DEFAULTS, SECTIONS } from './brickPanel.jsx';
 import { GLASS_DEFAULTS } from './glass.js';
 import { GlassPanel } from './glassPanel.jsx';
+import { GRAIN_LOOKS, grainTimeline, keyValue } from './grain.js';
+import { GrainPanel } from './grainPanel.jsx';
 import { WINDOW_DEFAULTS, animated as masksAnimated } from './masks.js';
 import { MaskLayer, WindowPanel } from './windowPanel.jsx';
 import { rgbHex } from './brick.js';
-import { drawDemo, drawPortrait, DEMO_W, DEMO_H } from './demo.js';
+import { drawDemo, drawPortrait, drawChair, DEMO_W, DEMO_H } from './demo.js';
 import { lineAngle } from './lines.js';
 import { SIZES, MIN_SIDE, MAX_SIDE, defaultCanvas, canvasSize, placement, compose } from './canvas.js';
 import { detectVideoExport, hasAudio, exportVideo, exportStill, outputSize, mountVideo, watchFrames } from './exporter.js';
@@ -30,13 +32,14 @@ const PRESETS = {
     fluted: { angle: 0, amount: 100, mix: 100, ribWidth: 96, curvature: 55, stretch: 30, softness: 40, phase: 0 },
     textured: { ...GLASS_DEFAULTS } } },
   brick: { name: 'Brick Mosaic', d: { ...levels, bg: '#2f6fe0', ...BRICK_DEFAULTS } },
+  grain: { name: 'Grain Field', d: { ...levels, look: 'ghost', ...GRAIN_LOOKS } },
   scan: { name: 'Scanline Glitch', d: { ...levels, bg: '#ffffff', mono: true, region: { x: 0.14, y: 0.26, w: 0.72, h: 0.38 }, sliceHeight: 22, sliceDensity: 50, shiftDistance: 190, shiftDir: 'both', smear: 160, scanlines: 25, animate: false, glitchRate: 8, seed: 1 } },
   dissolve: { name: 'Disintegration', d: { ...levels, fg: '#f4ead6', bg: '#050505', mode: 'dust', motion: 'static', flowDir: -90, stretch: 55, viscosity: 50, dripDensity: 45, origin: { x: 0.12, y: 0.35 }, scatter: 50, cohesion: 50, fragSize: 40, still: false, loopOut: 'pingpong', loopDur: 4, maxDissolve: 75, easing: 'inout', regionMode: 'full', region: { x: 0.1, y: 0.1, w: 0.5, h: 0.8 }, progress: 45, dissolveDir: 0, driftDir: 180, driftDistance: 320, softness: 45, dustDensity: 80, dustSize: 3.2, turbulence: 45, trails: 45, glyphDensity: 80, glyphSize: 13, charset: ' .:-=+*/\\|<>[]{}01#%&', rowSpacing: 115, rowStretch: 30, glowStrength: 35, glowRadius: 12, animate: false, animStart: 0, animEnd: 100, animFrom: 0, animTo: 100, seed: 1 } },
 };
-const isGrid = (id) => !['scan', 'dissolve', 'lines', 'refract', 'brick'].includes(id);
+const isGrid = (id) => !['scan', 'dissolve', 'lines', 'refract', 'brick', 'grain'].includes(id);
 const IDS = Object.keys(PRESETS);
 // Presets as the picker groups them. Dot Matrix stays the name of the first group.
-const GROUPS = [['Dot Matrix', ['printed', 'halftone', 'char', 'led']], ['Ink', ['lines']], ['Distortion & Motion', ['refract', 'scan', 'dissolve']], ['Brick', ['brick']]];
+const GROUPS = [['Dot Matrix', ['printed', 'halftone', 'char', 'led']], ['Ink', ['lines']], ['Distortion & Motion', ['refract', 'scan', 'dissolve']], ['Brick', ['brick']], ['Grain', ['grain']]];
 const defaults = () => structuredClone(Object.fromEntries(IDS.map((k) => [k, PRESETS[k].d])));
 
 const pct = (v) => `${v}%`, px = (v) => `${v} px`;
@@ -366,8 +369,9 @@ function App() {
   const demos = useMemo(() => ({
     cat: { kind: 'demo', name: 'Built-in demo', w: DEMO_W, h: DEMO_H, draw: drawDemo() },
     portrait: { kind: 'demo', name: 'Built-in portrait', w: DEMO_W, h: DEMO_H, draw: drawPortrait() },
+    chair: { kind: 'demo', name: 'Built-in chair', w: DEMO_W, h: DEMO_H, draw: drawChair() },
   }), []);
-  const demoFor = (id) => (['lines', 'refract', 'brick'].includes(id) ? demos.portrait : demos.cat);
+  const demoFor = (id) => (id === 'grain' ? demos.chair : ['lines', 'refract', 'brick'].includes(id) ? demos.portrait : demos.cat);
   const [src, setSrc] = useState(demos.cat);
   const [preset, setPreset] = useState('printed');
   const [all, setAll] = useState(defaults);
@@ -394,6 +398,7 @@ function App() {
   const [maxEdge, setMaxEdge] = useState(0);
   const [fps, setFps] = useState(30);
   const [mp4Error, setMp4Error] = useState('');
+  const [quality, setQuality] = useState('high'); // video bitrate for every export
   const S = all[preset];
   const custom = cv.size !== 'original', { w: CW, h: CH } = canvasSize(cv, src);
   // Stills are placed on the canvas once; video frames are placed as they arrive.
@@ -411,7 +416,8 @@ function App() {
   const T = preset === 'refract' && S.mode === 'textured' ? S.textured : null;
   const em = preset === 'dissolve' && S.still ? { dur: S.loopDur, loop: S.loopOut, mirror: S.loopOut === 'pingpong' }
     : preset === 'brick' && S.motion !== 'none' ? { dur: S.loopDur, loop: S.loopOut, mirror: S.loopOut === 'pingpong' || (S.loopOut === 'seamless' && ['build', 'break', 'flip'].includes(S.motion)) }
-    : T && T.glassMotion !== 'none' ? { dur: T.loopDur, loop: T.loopOut, mirror: T.loopOut === 'pingpong' } : null;
+    : T && T.glassMotion !== 'none' ? { dur: T.loopDur, loop: T.loopOut, mirror: T.loopOut === 'pingpong' }
+    : preset === 'grain' ? grainTimeline(S[S.look]) : null;
   const maskAnim = masksAnimated(win);
   const stillOn = !isVideo && (!!em || maskAnim);
   const tlDur = em ? em.dur : win.dur, tlLoop = em ? em.loop : 'cycle';
@@ -603,6 +609,20 @@ function App() {
   const M = preset === 'refract' ? S[S.mode] : null;
   const setM = (k, v) => setAll((a) => ({ ...a, refract: { ...a.refract, [a.refract.mode]: { ...a.refract[a.refract.mode], [k]: v } } }));
 
+  // Grain Field keeps one settings group per look. A keyframed setting edits its key at the playhead.
+  const Gk = preset === 'grain' ? S[S.look] : null;
+  const setGrain = (patch) => setAll((a) => ({ ...a, grain: { ...a.grain, [a.grain.look]: { ...a.grain[a.grain.look], ...patch } } }));
+  const setG = (k, v) => setAll((a) => {
+    const L = a.grain.look, g = a.grain[L], list = g.keys?.[k];
+    if (list?.length && !isVideo && k !== 'keys') {
+      const t = Math.round(eng.t * 100) / 100, old = list.find((x) => Math.abs(x.t - t) <= 0.02);
+      const next = [...list.filter((x) => x !== old), { t, v, ease: old?.ease || 'inout' }].sort((x, y) => x.t - y.t);
+      return { ...a, grain: { ...a.grain, [L]: { ...g, keys: { ...g.keys, [k]: next } } } };
+    }
+    return { ...a, grain: { ...a.grain, [L]: { ...g, [k]: v } } };
+  });
+  const gValue = (k) => (Gk.keys?.[k]?.length && !isVideo ? Math.round(keyValue(Gk, k, eng.t) * 100) / 100 : Gk[k]);
+
   // Brick Mosaic helpers: several settings at once, section resets, the frame on screen,
   // and the eyedropper that reads the source under a click.
   const setMany = (patch) => setAll((a) => ({ ...a, [preset]: { ...a[preset], ...patch } }));
@@ -665,9 +685,9 @@ function App() {
     try {
       done = stillOn ? await exportStill({
         src: { ...pic, full: Math.max(CW, CH) > 2160 && !maxEdge ? fullPic() : undefined }, preset, settings: S, format, caps, fps, maxEdge, loops, signal: ctl.signal, onProgress: (p) => setJob((j) => j && { ...j, ...p }),
-        timing: { dur: tlDur, loop: tlLoop, mirror: !!em && em.mirror && !maskAnim }, win: structuredClone(win),
+        timing: { dur: tlDur, loop: tlLoop, mirror: !!em && em.mirror && !maskAnim }, win: structuredClone(win), quality,
       }) : await exportVideo({
-        url: src.url, w: CW, h: CH, frame: placer(), duration: src.duration, audio: src.audio, preset, settings: S, format, caps, fps, maxEdge, signal: ctl.signal, win: structuredClone(win),
+        url: src.url, w: CW, h: CH, frame: placer(), duration: src.duration, audio: src.audio, preset, settings: S, format, caps, fps, maxEdge, signal: ctl.signal, win: structuredClone(win), quality,
         onProgress: (t) => setJob((j) => j && { ...j, done: t }),
       });
     } catch (e) {
@@ -682,7 +702,7 @@ function App() {
       if (back.playing) { if (v) v.play().catch(() => {}); else setPlaying(true); }
       schedule();
     }
-    if (done) await save(done.blob, `${stem(src.name)}-${preset}${stillOn ? `-${T ? T.glassMotion : S.motion || 'window'}-loop` : ''}.${format}`, ` ${done.W} × ${done.H} px, ${done.frames} frames${done.dropped > done.frames * 0.03 ? `; ${done.dropped} were skipped because this computer could not keep up. A smaller size will be smoother` : ''}.`);
+    if (done) await save(done.blob, `${stem(src.name)}-${preset}${stillOn ? `-${T ? T.glassMotion : Gk ? `${S.look}-${Gk.motion === 'none' ? 'keys' : Gk.motion}` : S.motion || 'window'}-loop` : ''}.${format}`, ` ${done.W} × ${done.H} px, ${done.frames} frames${done.dropped > done.frames * 0.03 ? `; ${done.dropped} were skipped because this computer could not keep up. A smaller size will be smoother` : ''}.`);
   };
 
   /* --- split divider --- */
@@ -729,6 +749,7 @@ function App() {
             {preset === 'refract' && S.mode === 'prism' && guide && mode !== 'original' && !job && <OriginDot value={M.center} onChange={(v) => setM('center', v)} frame={frameRef} />}
             {preset === 'refract' && S.mode === 'slice' && guide && mode !== 'original' && !job && <FocusLine value={M.focus} angle={M.angle} onChange={(v) => setM('focus', v)} frame={frameRef} />}
             {preset === 'brick' && stillOn && ['build', 'break', 'flip'].includes(S.motion) && guide && mode !== 'original' && !job && <OriginDot value={S.motionOrigin} onChange={(v) => set('motionOrigin', v)} frame={frameRef} />}
+            {Gk && (Gk.dirMode === 'radial' || (stillOn && ['breathing', 'evaporation'].includes(Gk.motion))) && guide && mode !== 'original' && !job && <OriginDot value={Gk.origin} onChange={(v) => setG('origin', v)} frame={frameRef} />}
             {picking && <div className="picker" onClick={pickAt} aria-label="Click to pick the key colour" />}
             {mode === 'split' && <>
               <span className="side" style={{ left: 10 }}>Original</span><span className="side" style={{ right: 10 }}>Effect</span>
@@ -860,11 +881,17 @@ function App() {
           {props(OWN[preset])}
           </>}
 
+          {preset === 'grain' && <GrainPanel look={S.look} G={Gk} setLook={(id) => setAll((a) => ({ ...a, grain: { ...a.grain, look: id } }))} set={setG} setMany={setGrain}
+            resetKeys={(keys) => setGrain(Object.fromEntries(keys.map((k) => [k, structuredClone(GRAIN_LOOKS[S.look][k])])))} resetAll={() => setGrain(structuredClone(GRAIN_LOOKS[S.look]))}
+            frame={currentFrame} isVideo={isVideo} srcKey={`${src.name}|${CW}x${CH}`} time={src.video ? time : eng.t} tlDur={tlDur} quality={quality} setQuality={setQuality}
+            newSeed={(k) => setG(k, 1 + Math.floor(Math.random() * 99999))}
+            slider={(k, label, min, max, step, fmt, disabled) => <Slider key={k} {...{ k, label, min, max, step, fmt, disabled }} value={gValue(k)} def={GRAIN_LOOKS[S.look][k]} set={setG} />}
+            check={(id, label, value, onChange) => <Check key={id} id={id} label={label} value={value} onChange={onChange} />} />}
           {preset === 'brick' && <BrickPanel S={S} set={set} setMany={setMany} resetKeys={resetKeys} frame={currentFrame} isVideo={isVideo} guideToggle={guideToggle} picking={picking} startPick={() => setPicking(!picking)} newSeed={(k) => set(k, 1 + Math.floor(Math.random() * 99999))}
             slider={(k, label, min, max, step, fmt) => <Slider key={k} {...{ k, label, min, max, step, fmt, set }} value={S[k]} />}
             check={(id, label, value, onChange) => <Check key={id} id={id} label={label} value={value} onChange={onChange} />}
             swatch={(k, label) => <Swatch key={k} id={k} label={label} value={S[k]} onChange={(v) => set(k, v)} />} />}
-          {preset !== 'brick' && <>
+          {preset !== 'brick' && preset !== 'grain' && <>
           <h2>Levels</h2>
           {props([['black', 'Black Point', 0, 255, 1, String], ['white', 'White Point', 0, 255, 1, String], ['mid', 'Midtones', 0.4, 2.5, 0.05, (v) => v.toFixed(2)]])}
           <Check id="invert" label="Invert" value={S.invert} onChange={(v) => set('invert', v)} />
@@ -886,7 +913,7 @@ function App() {
           </div>
           <Check id="transparent" label="Transparent PNG Background" value={S.transparent} onChange={(v) => set('transparent', v)} />
           </>}
-          {preset === 'refract'
+          {preset === 'grain' ? null : preset === 'refract'
             ? S.mode !== 'textured' && <button className="reset" onClick={() => setAll((a) => ({ ...a, refract: { ...a.refract, [S.mode]: defaults().refract[S.mode] } }))}>Reset {MODES.find(([k]) => k === S.mode)[1]}</button>
             : <button className="reset" onClick={() => setAll((a) => ({ ...a, [preset]: defaults()[preset] }))}>{preset === 'brick' ? 'Reset All Brick Settings' : 'Reset Preset'}</button>}
         </div>

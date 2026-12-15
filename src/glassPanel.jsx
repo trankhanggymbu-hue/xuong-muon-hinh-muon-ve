@@ -36,7 +36,7 @@ function PresetCard({ id, name, values, frame, onPick, active }) {
 }
 
 // Gradient map editor: drag stops along the bar, click the bar to add one.
-function GradientEditor({ G, set }) {
+export function GradientEditor({ G, set }) {
   const [sel, setSel] = useState(0), bar = useRef(null), drag = useRef(null);
   const [saved, setSaved] = useState(loadSaved), [name, setName] = useState(''), [note, setNote] = useState('');
   const stops = G.stops, at = (e) => Math.min(1, Math.max(0, (e.clientX - bar.current.getBoundingClientRect().left) / bar.current.getBoundingClientRect().width));

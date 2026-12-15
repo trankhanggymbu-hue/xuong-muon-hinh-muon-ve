@@ -8,6 +8,7 @@ Xưởng thử hiệu ứng cho ảnh và video, chạy hoàn toàn trong trình
 - **Ink:** Line Screen — Rough Ink
 - **Distortion & Motion:** Refraction & Displacement (Prism Grid, Vertical Slice, Fluted Glass, Textured Glass), Scanline Glitch, Disintegration (Dust, Glyphs, Melt, Entropy)
 - **Brick:** Brick Mosaic
+- **Grain:** Grain Field (Fine Stipple, Noise Dither, Grainy Bloom, Point Cloud, Dust Field, Analog High-Gain Fine, Ghost Light)
 
 **Công cụ chung:** Canvas (đổi kích thước khung), Clear Window (mặt nạ cửa sổ cho mọi hiệu ứng), chuyển động cho ảnh tĩnh, xuất PNG, MP4/H.264 (hoặc WebM nếu trình duyệt không hỗ trợ MP4).
 
@@ -50,10 +51,11 @@ Lệnh dev chạy bản xem thử ở http://localhost:5210 và build lại mỗ
 | `src/refract.js`, `src/glass.js`, `src/glassPanel.jsx` | Refraction & Displacement, Textured Glass |
 | `src/fracture.js`, `src/motion.js` | Scanline Glitch, Disintegration, Melt, Entropy |
 | `src/brick.js`, `src/brickPanel.jsx` | Brick Mosaic |
+| `src/grain.js`, `src/grainPanel.jsx` | Grain Field: hạt analog và tái dựng bằng hạt |
 | `src/masks.js`, `src/windowPanel.jsx` | Clear Window |
 | `src/canvas.js` | Kích thước khung |
 | `src/exporter.js` | Xuất video |
-| `src/demo.js` | Hai ảnh demo vẽ bằng code |
+| `src/demo.js` | Ba ảnh demo vẽ bằng code |
 
 ---
 

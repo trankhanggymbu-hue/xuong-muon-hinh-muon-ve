@@ -204,3 +204,57 @@ export function drawPortrait() {
   x.globalCompositeOperation = 'source-over';
   return cv;
 }
+
+// Built-in demo for Grain Field: a plastic chair under a spotlight on a dark floor.
+// Bright object, soft light pool, deep shadow: what grain and particle looks need.
+export function drawChair() {
+  const cv = document.createElement('canvas');
+  cv.width = DEMO_W; cv.height = DEMO_H;
+  const x = cv.getContext('2d');
+  const grey = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
+  const rad = (cx, cy, r, ...st) => { const g = x.createRadialGradient(cx, cy, 0, cx, cy, r); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+  const lin = (x0, y0, x1, y1, ...st) => { const g = x.createLinearGradient(x0, y0, x1, y1); st.forEach(([o, c]) => g.addColorStop(o, c)); return g; };
+  const poly = (pts) => { x.beginPath(); pts.forEach(([a, b], i) => (i ? x.lineTo(a, b) : x.moveTo(a, b))); x.closePath(); };
+  x.fillStyle = grey(8); x.fillRect(0, 0, DEMO_W, DEMO_H);
+  // the beam and the pool of light on the floor
+  x.fillStyle = rad(560, 560, 640, [0, grey(60, 0.55)], [0.55, grey(30, 0.25)], [1, grey(8, 0)]); x.fillRect(0, 0, DEMO_W, DEMO_H);
+  x.save(); x.translate(560, 1010); x.scale(1, 0.34);
+  x.fillStyle = rad(0, 0, 520, [0, grey(190, 0.95)], [0.45, grey(120, 0.7)], [0.8, grey(45, 0.35)], [1, grey(8, 0)]);
+  x.beginPath(); x.arc(0, 0, 520, 0, 7); x.fill(); x.restore();
+  // shadow under the chair, thrown slightly back
+  x.save(); x.translate(600, 1000); x.rotate(-0.12); x.scale(1, 0.3);
+  x.fillStyle = rad(0, 0, 240, [0, grey(10, 0.9)], [0.7, grey(15, 0.6)], [1, grey(20, 0)]);
+  x.beginPath(); x.arc(0, 0, 240, 0, 7); x.fill(); x.restore();
+  x.lineJoin = x.lineCap = 'round';
+  // legs: back ones first, darker
+  const leg = (top, foot, w0, w1, shade) => {
+    x.fillStyle = lin(top[0] - w0, 0, top[0] + w0, 0, [0, grey(shade * 0.55)], [0.45, grey(shade)], [1, grey(shade * 0.7)]);
+    poly([[top[0] - w0, top[1]], [top[0] + w0, top[1]], [foot[0] + w1, foot[1]], [foot[0] - w1, foot[1]]]); x.fill();
+  };
+  leg([462, 770], [448, 975], 15, 9, 150); leg([712, 760], [728, 950], 15, 9, 140);
+  // backrest: curved shell with slats
+  const back = new Path2D('M410 760 C392 640 400 520 452 470 C520 420 640 430 700 470 C735 495 742 560 730 680 L718 760 Z');
+  x.fillStyle = lin(400, 450, 740, 760, [0, grey(250)], [0.5, grey(222)], [1, grey(150)]); x.fill(back);
+  x.save(); x.clip(back);
+  for (let i = 0; i < 7; i++) { const sx = 478 + i * 34; x.fillStyle = lin(sx, 0, sx + 16, 0, [0, grey(70)], [1, grey(120)]); x.beginPath(); x.roundRect(sx, 520 + Math.abs(i - 3) * 6, 15, 170 - Math.abs(i - 3) * 10, 8); x.fill(); }
+  x.fillStyle = lin(0, 440, 0, 520, [0, grey(255, 0.65)], [1, grey(255, 0)]); x.fillRect(380, 440, 380, 80);
+  x.restore();
+  x.strokeStyle = grey(255, 0.8); x.lineWidth = 5; x.stroke(new Path2D('M430 520 C460 470 540 448 610 452'));
+  // seat
+  poly([[420, 760], [728, 752], [760, 812], [392, 828]]);
+  x.fillStyle = lin(0, 752, 0, 828, [0, grey(246)], [1, grey(200)]); x.fill();
+  x.fillStyle = lin(0, 812, 0, 858, [0, grey(180)], [1, grey(110)]); poly([[392, 828], [760, 812], [756, 842], [396, 860]]); x.fill();
+  // armrests
+  for (const [a, b, c, d] of [[[405, 640], [392, 700], [360, 790], [384, 800]], [[728, 625], [742, 690], [790, 770], [766, 782]]]) {
+    x.fillStyle = grey(232); poly([a, [a[0] + 26, a[1] + 8], d, c]); x.fill();
+    x.fillStyle = grey(170); poly([c, d, [d[0], d[1] + 22], [c[0], c[1] + 20]]); x.fill();
+    void b;
+  }
+  // front legs, brightest
+  leg([412, 840], [402, 1068], 19, 11, 235); leg([744, 828], [760, 1040], 19, 11, 215);
+  // a little floor texture so grain has something to hold
+  let sd = 3;
+  const rnd = () => ((sd = (Math.imul(sd, 1664525) + 1013904223) >>> 0) / 4294967296);
+  for (let i = 0; i < 2600; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 520; const px = 560 + Math.cos(a) * r, py = 1010 + Math.sin(a) * r * 0.34; x.fillStyle = grey(rnd() < 0.5 ? 20 : 210, 0.12); x.fillRect(px, py, 2, 2); }
+  return cv;
+}

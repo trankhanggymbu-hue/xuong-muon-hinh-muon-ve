@@ -77,7 +77,7 @@ const once = (el, type, ms, what) => new Promise((res, rej) => {
 });
 
 // `frame` turns the playing video into the picture to render (w × h, the canvas size).
-export async function exportVideo({ url, frame, w, h, duration, preset, settings, format, caps, audio, fps, maxEdge, signal, onProgress, win }) {
+export async function exportVideo({ url, frame, w, h, duration, preset, settings, format, caps, audio, fps, maxEdge, signal, onProgress, win, quality = 'high' }) {
   const wantAudio = audio !== false && !!caps[`${format}Audio`];
   const mimeType = wantAudio ? caps[`${format}Audio`] : caps[`${format}Silent`] || caps[`${format}Audio`];
   const [W, H] = outputSize(w, h, maxEdge);
@@ -113,7 +113,7 @@ export async function exportVideo({ url, frame, w, h, duration, preset, settings
     const chunks = [];
     recorder = new MediaRecorder(stream, {
       mimeType,
-      videoBitsPerSecond: Math.round(Math.min(60e6, Math.max(8e6, W * H * fps * 0.2))),
+      videoBitsPerSecond: bitrate(W, H, fps, quality),
       ...(wantAudio ? { audioBitsPerSecond: 192000 } : {}),
     });
     recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
@@ -173,7 +173,10 @@ export async function exportVideo({ url, frame, w, h, duration, preset, settings
 // Animated still: every frame of the loop is rendered first, then played into the recorder
 // at the chosen rate. Rendering speed therefore never costs frames.
 // timing: { dur, loop, mirror } of the timeline; win: Clear Window settings.
-export async function exportStill({ src, preset, settings, format, caps, fps, maxEdge, loops, signal, onProgress, timing, win }) {
+// Bits per second: fine grain needs far more than smooth pictures to survive encoding.
+const bitrate = (W, H, fps, q) => { const k = { standard: [0.2, 40e6], high: [0.4, 80e6], max: [0.8, 120e6] }[q] || [0.4, 80e6]; return Math.round(Math.min(k[1], Math.max(8e6, W * H * fps * k[0]))); };
+
+export async function exportStill({ src, preset, settings, format, caps, fps, maxEdge, loops, signal, onProgress, timing, win, quality = 'high' }) {
   const S = structuredClone(settings), mimeType = caps[`${format}Silent`] || caps[`${format}Audio`];
   const [W, H] = outputSize(src.w, src.h, maxEdge);
   // Play Once ends on its last frame, so it keeps the endpoint and plays a single pass.
@@ -193,7 +196,7 @@ export async function exportStill({ src, preset, settings, format, caps, fps, ma
     for (let i = 0; i < unique; i++) {
       if (signal.aborted) throw cancelled();
       renderEffect(ctx, W, H, still, preset, S, { time: i / fps, still: true, win, decor: win ? win.decorExport : false });
-      const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', 0.97));
+      const blob = await new Promise((r) => canvas.toBlob(r, 'image/jpeg', quality === 'max' ? 0.995 : quality === 'high' ? 0.98 : 0.95));
       if (!blob) throw new Error('The browser ran out of memory while rendering.');
       frames.push(blob);
       onProgress({ phase: 'render', done: i + 1, of: unique });
@@ -216,7 +219,7 @@ export async function exportStill({ src, preset, settings, format, caps, fps, ma
     if (!manual) { track.stop(); stream = canvas.captureStream(fps); track = stream.getVideoTracks()[0]; }
     const show = (i) => { ctx.drawImage(ready.get(pick(i)), 0, 0); if (manual) track.requestFrame(); };
     const chunks = [];
-    recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: Math.round(Math.min(60e6, Math.max(8e6, W * H * fps * 0.2))) });
+    recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bitrate(W, H, fps, quality) });
     recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
 
     let shown = 0;
