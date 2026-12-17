@@ -6,6 +6,9 @@ import { renderRefract } from './refract.js';
 import { renderBrick } from './brick.js';
 import { renderGlass } from './glass.js';
 import { renderGrain, grainMarks } from './grain.js';
+import { renderThermal } from './thermal.js';
+import { renderFrost } from './frost.js';
+import { applyMotionFX, mfxOn } from './motionfx.js';
 import { readSource } from './fracture.js';
 import { maskField, composite, decorate } from './masks.js';
 import { REF } from './engine.js';
@@ -30,6 +33,7 @@ export function renderEffect(ctx, W, H, src, preset, S, options = {}) {
     for (let i = 0; i < M.length; i++) emit[i] = M[i] * ins + (1 - M[i]) * out;
   }
   drawEffect(ctx, W, H, src, preset, S, emit ? { ...opts, emit } : opts);
+  if (mfxOn(preset, S)) applyMotionFX(ctx, W, H, S.mfx, time, (options.duration || 0) > 0);
   if (M) {
     const fx = ctx.getImageData(0, 0, W, H);
     // Base layer: the source as it is, or (Preserve Color) the effect's colour treatment
@@ -61,8 +65,57 @@ function spill(o, m, k, mix) {
   }
 }
 
+// Grain Field can be combined with Refraction and Scanline Glitch. Those layers use the
+// settings from their own effects (S.links), scaled by the strengths set in Grain Field,
+// and run before the grain (distort the picture) or after it (distort the grain).
+const layers = [];
+const layer = (i, W, H) => { const c = (layers[i] ||= document.createElement('canvas')); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } return c; };
+function refractFor(R, G) {
+  const mode = G.fxRefractMode, a = G.fxRefractAmt / 100, k = G.fxRefractScale / 100, M = { ...R[mode] };
+  if (mode === 'textured') { M.strength *= a; M.edgeDistortion *= a; M.chroma *= a; M.cellW *= k; M.cellH *= k; }
+  else {
+    M.amount *= a;
+    if (mode === 'prism') { M.tileW *= k; M.tileH *= k; }
+    if (mode === 'slice') { M.sliceWidth *= k; M.shift *= a; }
+    if (mode === 'fluted') M.ribWidth *= k;
+  }
+  return { ...R, black: 0, white: 255, mid: 1, invert: false, mode, [mode]: M };
+}
+function glitchFor(X, G) {
+  const a = G.fxGlitchAmt / 100;
+  return { ...X, black: 0, white: 255, mid: 1, invert: false, mono: false, region: { x: 0, y: 0, w: 1, h: 1 }, sliceDensity: Math.min(100, X.sliceDensity * a * 1.2),
+    shiftDistance: X.shiftDistance * (0.3 + 0.7 * a), smear: X.smear * a, scanlines: X.scanlines * a, animate: G.fxGlitchAnim, glitchRate: X.glitchRate || 8 };
+}
+function renderGrainCombo(ctx, W, H, src, S, options) {
+  const G = S[S.look], L = S.links || {};
+  const R = G.fxRefract && L.refract ? refractFor(L.refract, G) : null, X = G.fxGlitch && L.scan ? glitchFor(L.scan, G) : null;
+  if (!R && !X) return renderGrain(ctx, W, H, src, G, options);
+  const time = options.time || 0;
+  const distort = (from) => {
+    let cur = from;
+    if (R) { const c = layer(0, W, H); renderRefract(c.getContext('2d'), W, H, cur, R, { ...options, emit: null, transparent: true }); cur = { draw: c, w: from.w, h: from.h }; }
+    if (X) { const c = layer(1, W, H); renderScan(c.getContext('2d'), W, H, cur, X, { transparent: true, time }); cur = { draw: c, w: from.w, h: from.h }; }
+    return cur;
+  };
+  if (G.fxOrder !== 'after') {
+    // The distorted picture is cached like a still as long as it cannot change with time.
+    // A moving glitch only changes glitchRate times a second, so frames in between reuse it.
+    const glass = R && R.mode === 'textured' && R.textured.glassMotion !== 'none';
+    const step = glass ? time.toFixed(3) : X && X.animate ? Math.floor(time * X.glitchRate + 1e-4) : '';
+    const key = options.frameKey == null ? null : `${options.frameKey}|fx|${JSON.stringify([R && R[R.mode], R && R.mode, X && [X.sliceDensity, X.shiftDistance, X.smear, X.scanlines, X.seed, X.shiftDir, X.sliceHeight]])}|${step}`;
+    return renderGrain(ctx, W, H, distort(src), G, { ...options, frameKey: key });
+  }
+  const c = layer(2, W, H);
+  renderGrain(c.getContext('2d'), W, H, src, G, { ...options, emit: null }); // marks move afterwards, so none cross a window edge
+  const out = distort({ draw: c, w: src.w, h: src.h });
+  ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(out.draw, 0, 0);
+}
+
 function drawEffect(ctx, W, H, src, preset, S, options) {
-  if (preset === 'grain') return renderGrain(ctx, W, H, src, S[S.look], options);
+  if (preset === 'grain') return renderGrainCombo(ctx, W, H, src, S, options);
+  if (preset === 'thermal') return renderThermal(ctx, W, H, src, S, options);
+  if (preset === 'frost') return renderFrost(ctx, W, H, src, S, options);
   if (preset === 'brick') return renderBrick(ctx, W, H, src, S, options);
   if (preset === 'refract') return renderRefract(ctx, W, H, src, S, options);
   if (preset === 'lines') return renderLines(ctx, W, H, src, S, options);

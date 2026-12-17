@@ -223,3 +223,12 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;border:0;background:n
 .kchips li{display:flex;align-items:center;gap:6px;background:var(--raise);border-radius:5px;padding:3px 4px 3px 8px}
 .kchips li span{flex:1;font-size:12px}.kchips select{height:28px;font-size:12px;width:auto}.kchips button{height:28px;width:28px;padding:0}
 .opt select{width:100%}
+.showall{border-top:1px solid var(--line);margin:0 -16px;padding:6px 16px}
+/* Frosted Silhouette: brush layer and tools */
+.frost-pad{cursor:none}
+.frost-pad p{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.frost-pad p button{flex:none;padding:4px 12px}
+.paint-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
+.row-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* Motion FX picker */
+.mfx-looks{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:6px}

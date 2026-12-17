@@ -1,6 +1,6 @@
 // Settings for Grain Field: seven looks, each fully editable, in sections that reset one at a time.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { GRAIN_LOOKS, GRAIN_SECTIONS, LOOKS, COLOR_SETS, KEYABLE, curveLut, keyValue } from './grain.js';
+import { GRAIN_LOOKS, GRAIN_SECTIONS, LOOKS, COLOR_SETS, curveLut } from './grain.js';
 import { Fold, Buttons, GradientEditor } from './glassPanel.jsx';
 import { renderEffect } from './render.js';
 
@@ -66,29 +66,44 @@ function CurveEditor({ value, onChange, label }) {
   </div>;
 }
 
-function Keyframes({ G, setKeys, time, dur, isVideo }) {
-  if (isVideo) return <p className="hint">Keyframes animate still images. With a video, settings stay fixed over the clip.</p>;
-  const t = Math.round(time * 100) / 100;
-  const addKey = (k) => { const list = (G.keys[k] || []).filter((x) => Math.abs(x.t - t) > 0.02); setKeys(k, [...list, { t, v: keyValue(G, k, t), ease: 'inout' }].sort((a, b) => a.t - b.t)); };
-  return <div className="keys">
-    <p className="hint">Add a key, move the playhead, then change the slider: with keys, a slider edits the key at the playhead. Keys loop with the timeline ({dur.toFixed(1)} s).</p>
-    {KEYABLE.map(([k, label]) => {
-      const list = G.keys[k] || [];
-      return <div key={k} className="krow">
-        <div className="khead"><span>{label}</span><button onClick={() => addKey(k)} aria-label={`Add ${label} key at ${t.toFixed(2)} s`}>+ Key at {t.toFixed(2)} s</button></div>
-        {list.length > 0 && <ul className="kchips">{list.map((x, i) => <li key={i}>
-          <span className="num">{x.t.toFixed(2)} s · {Math.round(x.v * 100) / 100}</span>
-          <select aria-label={`Easing after the key at ${x.t.toFixed(2)} s`} value={x.ease} onChange={(e) => setKeys(k, list.map((y, j) => (j === i ? { ...y, ease: e.target.value } : y)))}>
-            {[['linear', 'Linear'], ['in', 'Ease In'], ['out', 'Ease Out'], ['inout', 'Ease In-Out']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <button aria-label={`Delete key at ${x.t.toFixed(2)} s`} onClick={() => setKeys(k, list.filter((_, j) => j !== i))}>×</button>
-        </li>)}</ul>}
-      </div>;
-    })}
-  </div>;
-}
+// The few settings that matter for each look; everything else waits behind Show All Settings.
+const ESSENTIALS = {
+  stipple: { hint: 'Black dots on paper: denser dots make darker tones.', sliders: [['pSize', 'Dot Size', 0.25, 6, 0.05, px1], ['density', 'Dot Density', 0, 100, 1, pct], ['contrast', 'Contrast', -100, 100, 1, signed], ['shadowDensity', 'Shadow Density', 0, 200, 1, pct], ['detail', 'Detail', 0, 100, 1, pct]], colors: [['particleColor', 'Ink'], ['bgColor', 'Paper']] },
+  dither: { hint: 'Two tones only, like a photocopy. Threshold moves the black and white split.', choice: ['ditherType', 'Dithering', [['blue', 'Blue Noise'], ['random', 'Random'], ['ordered', 'Ordered'], ['fs', 'Floyd–Steinberg']], 2], sliders: [['pSize', 'Cell Size', 0.5, 8, 0.1, px1], ['threshold', 'Threshold', 0, 100, 1, pct], ['contrast', 'Contrast', -100, 100, 1, signed], ['brightness', 'Brightness', -100, 100, 1, signed]], colors: [['particleColor', 'Ink'], ['bgColor', 'Paper']] },
+  bloom: { hint: 'Bright areas glow, and the glow breaks into fine specks of light.', sliders: [['bloomInt', 'Glow Intensity', 0, 100, 1, pct], ['bloomRadius', 'Glow Radius', 0, 200, 1, pxi], ['bloomThresh', 'Glow Threshold', 0, 100, 1, pct], ['bloomGrain', 'Glow Grain', 0, 100, 1, pct], ['noise', 'Film Grain', 0, 100, 1, pct], ['halation', 'Halation', 0, 100, 1, pct]], colors: [['bloomColor', 'Glow Color']] },
+  cloud: { hint: 'Separate points; brighter areas come forward like a 3D scan.', sliders: [['pSize', 'Point Size', 0.5, 8, 0.1, px1], ['spacing', 'Point Spacing', 0, 100, 1, pct], ['depth', 'Depth', 0, 100, 1, pct], ['viewAngle', 'Viewing Angle', -60, 60, 1, deg], ['tilt', 'Tilt', -45, 45, 1, deg], ['perspective', 'Perspective', 0, 100, 1, pct]], colors: [['particleColor', 'Points'], ['bgColor', 'Background']] },
+  dust: { hint: 'The subject breaks into drifting dust that scatters past its edges.', choice: ['dirMode', 'Scatter Direction', [['all', 'All'], ['up', 'Up'], ['right', 'Right'], ['left', 'Left'], ['down', 'Down']], 5], sliders: [['pSize', 'Dust Size', 0.25, 6, 0.05, px1], ['density', 'Density', 0, 100, 1, pct], ['edgeScatter', 'Scatter', 0, 100, 1, pct], ['scatterDist', 'Scatter Distance', 0, 400, 1, pxi], ['turbulence', 'Turbulence', 0, 100, 1, pct], ['diffAmount', 'Haze', 0, 100, 1, pct]], colors: [['particleColor', 'Dust'], ['bgColor', 'Background']] },
+  analog: { hint: 'A dark, amplified photo under dense fine grain.', choice: ['response', 'Grain Type', [['fine', 'Fine Film'], ['electronic', 'Electronic'], ['hybrid', 'Hybrid']], 3], sliders: [['gain', 'Signal Gain', 0, 36, 0.5, (v) => `${(+v).toFixed(1)} dB`], ['noise', 'Grain Amount', 0, 100, 1, pct], ['grainSize', 'Grain Size', 0.25, 5, 0.05, px1], ['blackLift', 'Black Lift', 0, 100, 1, pct], ['softness', 'Softness', 0, 100, 1, pct], ['hDiffusion', 'Highlight Glow', 0, 100, 1, pct], ['halation', 'Halation', 0, 100, 1, pct]], colors: [['bgColor', 'Shadow Tone']] },
+  signal: { hint: 'Fine wavy line fragments over a soft glow; lines turn with the regions of the picture.', choice: ['lineDir', 'Line Direction', [['contour', 'Contour'], ['patch', 'Patchwork'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical']], 2], sliders: [['lineSpacing', 'Line Spacing', 2, 24, 0.5, px1], ['lineWidth', 'Line Width', 0.3, 6, 0.1, px1], ['lineLength', 'Dash Length', 2, 200, 1, pxi], ['waveAmp', 'Wave Height', 0, 10, 0.1, px1], ['waveLen', 'Wavelength', 2, 60, 0.5, px1], ['breakup', 'Breakup', 0, 100, 1, pct], ['underlay', 'Soft Glow', 0, 100, 1, pct]], colors: [['particleColor', 'Lines'], ['bgColor', 'Background']] },
+  ghost: { hint: 'The subject made of tiny lights floating in the dark.', sliders: [['pSize', 'Particle Size', 0.25, 6, 0.05, px1], ['density', 'Particle Density', 0, 100, 1, pct], ['edgeScatter', 'Edge Scatter', 0, 100, 1, pct], ['diffAmount', 'Glow Spread', 0, 100, 1, pct], ['bloomInt', 'Bloom', 0, 100, 1, pct], ['bgGrain', 'Background Grain', 0, 100, 1, pct]], colors: [['particleColor', 'Particles'], ['bgColor', 'Background']] },
+};
 
-export function GrainPanel({ look, G, setLook, set, setMany, resetKeys, resetAll, frame, isVideo, slider, check, srcKey, time, tlDur, quality, setQuality, newSeed }) {
+// Ready-made motions: each sets a motion style and its settings in one click.
+export const MOTION_PRESETS = [
+  ['still', 'Still', { motion: 'none' }],
+  ['living', 'Living Grain', { motion: 'noise', motionInt: 15, dur: 4, loopOut: 'seamless', grainOnly: true, refresh: 24, correlation: 30 }],
+  ['rising', 'Rising Dust', { motion: 'drift', mDir: 90, mDist: 40, randomness: 30, mSoft: 50, motionInt: 14, dur: 6, loopOut: 'seamless' }],
+  ['float', 'Floating Drift', { motion: 'drift', mDir: 0, mDist: 60, randomness: 60, mSoft: 60, motionInt: 18, dur: 8, loopOut: 'seamless' }],
+  ['breathe', 'Breathing Glow', { motion: 'breathing', expand: 25, freq: 1, densVar: 25, motionInt: 35, dur: 5, loopOut: 'seamless' }],
+  ['swirl', 'Swirling Smoke', { motion: 'turbulence', flowStrength: 45, flowScale: 45, swirl: 40, evolve: 1, motionInt: 35, dur: 6, loopOut: 'seamless' }],
+  ['flicker', 'Flicker', { motion: 'flicker', flickAmt: 50, flickSpeed: 3, brightVar: 40, persistence: 35, motionInt: 45, dur: 4, loopOut: 'seamless' }],
+  ['evaporate', 'Evaporate', { motion: 'evaporation', evapProg: 80, mDir: 90, evapDist: 160, lifetime: 50, fadeOut: 60, motionInt: 60, dur: 6, loopOut: 'pingpong' }],
+  ['assemble', 'Assemble', { motion: 'magnetic', attract: 60, attractRadius: 180, overshoot: 25, damping: 50, assembly: 50, motionInt: 60, dur: 6, loopOut: 'pingpong' }],
+];
+const motionPresetOf = (G) => G.motionPreset || (G.motion === 'drift' ? (G.mDir === 90 ? 'rising' : 'float') : (MOTION_PRESETS.find(([, , v]) => v.motion === G.motion) || MOTION_PRESETS[0])[0]);
+
+// One-click combinations of the extra layers.
+const COMBOS = [
+  ['none', 'Grain Only', { fxRefract: false, fxGlitch: false }],
+  ['fluted', 'Fluted Glass + Grain', { fxRefract: true, fxRefractMode: 'fluted', fxRefractAmt: 70, fxRefractScale: 100, fxGlitch: false, fxOrder: 'before' }],
+  ['textured', 'Glass Tiles + Grain', { fxRefract: true, fxRefractMode: 'textured', fxRefractAmt: 80, fxRefractScale: 120, fxGlitch: false, fxOrder: 'before' }],
+  ['glitch', 'Glitched Grain', { fxRefract: false, fxGlitch: true, fxGlitchAmt: 55, fxGlitchAnim: true, fxOrder: 'after' }],
+  ['slice', 'Torn Slices + Glitch', { fxRefract: true, fxRefractMode: 'slice', fxRefractAmt: 60, fxRefractScale: 100, fxGlitch: true, fxGlitchAmt: 40, fxGlitchAnim: true, fxOrder: 'before' }],
+  ['prism', 'Prism + Grain', { fxRefract: true, fxRefractMode: 'prism', fxRefractAmt: 60, fxRefractScale: 140, fxGlitch: false, fxOrder: 'before' }],
+];
+const comboOf = (G) => (COMBOS.find(([, , v]) => Object.entries(v).every(([k, x]) => G[k] === x)) || [null])[0];
+
+export function GrainPanel({ look, G, setLook, set, setMany, resetKeys, resetAll, frame, isVideo, slider, check, srcKey, quality, setQuality, newSeed }) {
   const sl = (list) => list.map(([k, label, min, max, step, fmt, dis]) => slider(k, label, min, max, step, fmt, dis));
   const getFrame = useRef(null); getFrame.current = frame;
   const stable = useRef(() => getFrame.current()).current;
@@ -97,7 +112,8 @@ export function GrainPanel({ look, G, setLook, set, setMany, resetKeys, resetAll
   const [curveOf, setCurveOf] = useState('toneCurve');
   const sw = (k, label, pre = 'g') => <HexSwatch key={pre + k} id={`${pre}-${k}`} label={label} value={G[k]} onChange={(v) => set(k, v)} />;
   const analog = G.mix < 100, parts = G.mix > 0, m = G.motion, name = LOOKS.find(([id]) => id === look)[1];
-  const timeline = !isVideo, glow = G.bloomInt > 0 || G.lightDiff > 0 || G.ambient > 0;
+  const [all, setAll] = useState(false), E = ESSENTIALS[look];
+  const glow = G.bloomInt > 0 || G.lightDiff > 0 || G.ambient > 0;
   const tinted = G.colorMode !== 'original' || G.hue || G.saturation || G.temperature;
 
   return <>
@@ -105,7 +121,52 @@ export function GrainPanel({ look, G, setLook, set, setMany, resetKeys, resetAll
       <div className="preset-grid">
         {LOOKS.map(([id, label]) => <LookCard key={id + thumbs} id={id} name={label} frame={stable} active={look === id} onPick={() => setLook(id)} />)}
       </div>
-      <p className="hint">Each look keeps its own settings. Switching looks never loses your edits; Reset All below restores the one in use.</p>
+      <p className="hint">{E.hint}</p>
+    </Fold>
+
+    {!all && <Fold title={`Adjust ${name}`} open onReset={() => resetKeys([...E.sliders.map(([k]) => k), ...E.colors.map(([k]) => k), ...(E.choice ? [E.choice[0]] : []), 'effectMix'])}>
+      {E.choice && <Buttons label={E.choice[1]} cols={E.choice[3]} value={G[E.choice[0]]} onChange={(v) => set(E.choice[0], v)} options={E.choice[2]} />}
+      {sl(E.sliders)}
+      {E.colors.length > 0 && <div className="swatches">{E.colors.map(([k, label]) => sw(k, label, 'e'))}</div>}
+      {slider('effectMix', 'Effect Strength', 0, 100, 1, pct)}
+    </Fold>}
+
+    <Fold title="Combine" open={G.fxRefract || G.fxGlitch} onReset={() => resetKeys(GRAIN_SECTIONS.combine)}>
+      <div className="opt"><span>Quick Combos</span><div className="sizes" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))' }} role="group" aria-label="Quick combos">
+        {COMBOS.map(([id, label, v]) => <button key={id} aria-pressed={comboOf(G) === id} onClick={() => setMany(v)}>{label}</button>)}
+      </div></div>
+      {check('g-fxRefract', 'Add Refraction', G.fxRefract, (v) => set('fxRefract', v))}
+      {G.fxRefract && <>
+        <Buttons label="Refraction Style" cols={2} value={G.fxRefractMode} onChange={(v) => set('fxRefractMode', v)} options={[['prism', 'Prism Grid'], ['slice', 'Vertical Slice'], ['fluted', 'Fluted Glass'], ['textured', 'Textured Glass']]} />
+        {sl([['fxRefractAmt', 'Refraction Strength', 0, 150, 1, pct], ['fxRefractScale', 'Pattern Size', 25, 300, 1, pct]])}
+      </>}
+      {check('g-fxGlitch', 'Add Glitch', G.fxGlitch, (v) => set('fxGlitch', v))}
+      {G.fxGlitch && <>
+        {slider('fxGlitchAmt', 'Glitch Strength', 0, 100, 1, pct)}
+        {check('g-fxGlitchAnim', 'Animate Glitch', G.fxGlitchAnim, (v) => set('fxGlitchAnim', v))}
+        {G.fxGlitchAnim && G.motion === 'none' && !isVideo && <p className="hint">Pick a motion preset below to see the glitch move.</p>}
+      </>}
+      {(G.fxRefract || G.fxGlitch) && <>
+        <Buttons label="Order" cols={2} value={G.fxOrder} onChange={(v) => set('fxOrder', v)} options={[['before', 'Distort, then Grain'], ['after', 'Grain, then Distort']]} />
+        <p className="hint">{G.fxOrder === 'after' ? 'The finished grain is bent and torn, so particles and grain break along the glass or glitch lines.' : 'The picture is bent or torn first, then rebuilt as grain, so the grain itself stays clean.'} Finer settings (angle, colour split, smear) come from the Refraction & Displacement and Scanline Glitch effects.</p>
+      </>}
+    </Fold>
+
+    <Fold title="Motion" open={motionPresetOf(G) !== 'still'}>
+      <div className="opt"><span>Motion Preset</span><div className="sizes" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))' }} role="group" aria-label="Motion preset">
+        {MOTION_PRESETS.map(([id, label, v]) => <button key={id} aria-pressed={motionPresetOf(G) === id} onClick={() => setMany({ ...v, motionPreset: id })}>{label}</button>)}
+      </div></div>
+      {isVideo && <p className="hint">On a video, the motion repeats every loop and the grain refreshes with the clip.</p>}
+      {G.motion !== 'none' && <>
+        {sl([['motionInt', 'Motion Strength', 0, 100, 1, pct], ['dur', 'Loop Length', 1, 15, 0.5, sec]])}
+        <Buttons label="Loop" value={G.loopOut} onChange={(v) => set('loopOut', v)} options={[['seamless', 'Seamless Loop'], ['pingpong', 'Ping-Pong'], ['once', 'Play Once']]} />
+        <p className="hint">Press Play under the preview to watch it. Export MP4 records the loop.</p>
+      </>}
+    </Fold>
+
+    <div className="showall">{check('g-all', 'Show All Settings', all, setAll)}</div>
+    {all && <>
+    <Fold title="Rendering" open onReset={() => resetKeys(['mix', 'effectMix'])}>
       {sl([['mix', 'Analog / Particle Mix', 0, 100, 1, (v) => (v <= 0 ? 'Analog' : v >= 100 ? 'Particles' : `${Math.round(v)}% particles`)], ['effectMix', 'Effect Mix', 0, 100, 1, pct]])}
       <p className="hint">{G.mix <= 0 ? 'Analog: the continuous picture with amplified grain.' : G.mix >= 100 ? 'Particles: the subject is rebuilt only from separate marks.' : 'Hybrid: the analog picture and the particle rebuild, blended.'}</p>
     </Fold>
@@ -125,7 +186,15 @@ export function GrainPanel({ look, G, setLook, set, setMany, resetKeys, resetAll
     </Fold>}
 
     {parts && <Fold title="Particle Settings" open={G.mix >= 50} onReset={() => resetKeys(GRAIN_SECTIONS.particles.filter((k) => k !== 'mix' && k !== 'effectMix'))}>
-      <Buttons label="Reconstruction" value={G.method} onChange={(v) => set('method', v)} options={[['stipple', 'Stipple'], ['dither', 'Dither Grid'], ['cloud', 'Point Cloud']]} />
+      <Buttons label="Reconstruction" cols={2} value={G.method} onChange={(v) => set('method', v)} options={[['stipple', 'Stipple'], ['dither', 'Dither Grid'], ['cloud', 'Point Cloud'], ['waves', 'Wave Lines']]} />
+      {G.method === 'waves' && <>
+        <Buttons label="Line Direction" cols={3} value={G.lineDir} onChange={(v) => set('lineDir', v)} options={[['patch', 'Patchwork'], ['contour', 'Contour'], ['horizontal', 'Horizontal'], ['vertical', 'Vertical'], ['angle', 'Custom Angle']]} />
+        {sl([['lineAngle', 'Line Angle', -90, 90, 1, deg, G.lineDir !== 'angle'], ['patchScale', 'Patch Size', 0, 100, 1, pct, G.lineDir !== 'patch'], ['bend', 'Contour Bend', 0, 100, 1, pct, G.lineDir !== 'contour'], ['lineSpacing', 'Line Spacing', 2, 24, 0.5, px1], ['lineWidth', 'Line Width', 0.3, 6, 0.1, px1],
+          ['lineLength', 'Dash Length', 2, 200, 1, pxi], ['waveAmp', 'Wave Height', 0, 10, 0.1, px1], ['waveLen', 'Wavelength', 2, 60, 0.5, px1], ['zigzag', 'Zigzag', 0, 100, 1, pct], ['irregular', 'Irregularity', 0, 100, 1, pct], ['breakup', 'Breakup', 0, 100, 1, pct],
+          ['underlay', 'Soft Glow', 0, 100, 1, pct], ['underlayBlur', 'Glow Blur', 1, 80, 1, pxi, !G.underlay], ['density', 'Line Density', 0, 100, 1, pct], ['pOpacity', 'Line Opacity', 0, 100, 1, pct]])}
+        <p className="hint">Brighter areas keep long, unbroken lines; darker areas break them into short fragments. Motion presets make the waves travel along the lines.</p>
+      </>}
+      {G.method !== 'waves' && <>
       {sl([['pSize', G.method === 'dither' ? 'Particle (Cell) Size' : 'Particle Size', 0.25, 15, 0.05, px1], ['density', 'Particle Density', 0, 100, 1, pct], ['pOpacity', 'Particle Opacity', 0, 100, 1, pct],
         ['spacing', 'Particle Spacing', 0, 100, 1, pct], ['sizeVar', 'Size Variation', 0, 100, 1, pct], ['opVar', 'Opacity Variation', 0, 100, 1, pct], ['pSoft', 'Particle Softness', 0, 100, 1, pct],
         ...(G.method === 'stipple' ? [['pCluster', 'Particle Clustering', 0, 100, 1, pct]] : []), ['detail', 'Detail Preservation', 0, 100, 1, pct]])}
@@ -136,6 +205,7 @@ export function GrainPanel({ look, G, setLook, set, setMany, resetKeys, resetAll
         <p className="hint">Threshold in Tone moves the black and white split.</p></>}
       {G.method === 'cloud' && sl([['depth', 'Depth Strength', 0, 100, 1, pct], ['perspective', 'Perspective', 0, 100, 1, pct], ['viewAngle', 'Viewing Angle', -60, 60, 1, deg], ['tilt', 'Tilt', -45, 45, 1, deg]])}
       {G.method === 'cloud' && <p className="hint">Brighter areas come forward: luminance is used as pseudo-depth.</p>}
+      </>}
       {check('g-invertLum', 'Invert Luminance', G.invertLum, (v) => set('invertLum', v))}
       <button className="reset" onClick={() => newSeed('seed')}>New Random Seed</button>
     </Fold>}
@@ -199,16 +269,11 @@ export function GrainPanel({ look, G, setLook, set, setMany, resetKeys, resetAll
 
     <Fold title="Mask" onReset={() => resetKeys(['spill'])}>
       {check('g-spill', 'Particles Can Leave the Window', G.spill, (v) => set('spill', v))}
-      <p className="hint">Windows are drawn in Clear Window near the top of this panel. Use Effect Inside to grain only a region, Reveal Original to protect a face, Feather for soft edges and keyframes to animate them. With this switch on, particles emitted inside the effect can drift over the protected picture.</p>
+      <p className="hint">Windows are drawn in Clear Window near the top of this panel. Use Effect Inside to grain only a region, Reveal Original to protect a face, and Feather for soft edges. With this switch on, particles emitted inside the effect can drift over the protected picture.</p>
     </Fold>
 
-    <Fold title="Motion" open={m !== 'none'} onReset={() => resetKeys(GRAIN_SECTIONS.motion)}>
-      <Buttons label="Motion" cols={2} value={m} onChange={(v) => set('motion', v)} options={[['none', 'None'], ['drift', 'Particle Drift'], ['breathing', 'Breathing'], ['turbulence', 'Turbulence'], ['flicker', 'Flicker'], ['evaporation', 'Evaporation'], ['magnetic', 'Magnetic'], ['noise', 'Analog Noise Evolution']]} />
-      {isVideo && <p className="hint">On a video, motion repeats every Duration and grain refreshes with the clip.</p>}
-      <Buttons label="Playback" value={G.loopOut} onChange={(v) => set('loopOut', v)} options={[['static', 'Static'], ['once', 'Play Once'], ['cycle', 'Cycle'], ['pingpong', 'Ping-Pong'], ['seamless', 'Seamless Loop']]} />
-      <p className="hint">{{ static: 'No timeline: the frame stays still.', once: 'Plays one time and holds the last frame.', cycle: 'Restarts every loop.', pingpong: 'Plays forward, then back.', seamless: 'Periodic motion and periodic grain: the last frame flows into the first, with no repeated frame.' }[G.loopOut]}</p>
-      {m !== 'none' && sl([['motionInt', 'Motion Intensity', 0, 100, 1, pct]])}
-      {sl([['dur', 'Duration', 1, 30, 0.5, sec], ['speed', 'Speed', 1, 4, 1, (v) => `${v}× per loop`], ['phaseOff', 'Phase Offset', 0, 95, 1, pct]])}
+    {m !== 'none' && <Fold title="Motion Details" onReset={() => setMany({ ...Object.fromEntries(GRAIN_SECTIONS.motion.filter((k) => k !== 'keys').map((k) => [k, GRAIN_LOOKS[look][k]])), ...(MOTION_PRESETS.find(([id]) => id === motionPresetOf(G))?.[2] || {}) })}>
+      {sl([['speed', 'Speed', 1, 4, 1, (v) => `${v}× per loop`], ['phaseOff', 'Phase Offset', 0, 95, 1, pct]])}
       <Buttons label="Easing" cols={4} value={G.easing} onChange={(v) => set('easing', v)} options={[['linear', 'Linear'], ['in', 'Ease In'], ['out', 'Ease Out'], ['inout', 'In-Out']]} />
       {check('g-grainLive', 'Animate Grain', G.grainLive, (v) => set('grainLive', v))}
       {m === 'drift' && sl([['mDir', 'Direction', 0, 360, 1, deg], ['mDist', 'Distance', 0, 200, 1, pxi], ['randomness', 'Randomness', 0, 100, 1, pct], ['mSoft', 'Motion Softness', 0, 100, 1, pct]])}
@@ -224,9 +289,8 @@ export function GrainPanel({ look, G, setLook, set, setMany, resetKeys, resetAll
         <p className="hint">{G.grainOnly ? 'The picture stays fixed; only the grain moves. Turn this off to use Film Jitter and Gate Weave.' : 'Jitter and weave move the whole frame, like film in a projector gate.'}</p></>}
       {m !== 'none' && m !== 'noise' && G.mix <= 0 && <p className="hint">This motion moves particles. Raise Analog / Particle Mix to see it; the grain still evolves.</p>}
       <button className="reset" onClick={() => newSeed('motionSeed')}>New Motion Seed</button>
-      <h3 className="sub">Keyframes</h3>
-      <Keyframes G={G} time={time} dur={tlDur} isVideo={!timeline} setKeys={(k, list) => set('keys', { ...G.keys, [k]: list })} />
-    </Fold>
+    </Fold>}
+    </>}
 
     <Fold title="Export" onReset={() => setMany({ bgMode: GRAIN_LOOKS[look].bgMode, bloomAlpha: true })} resetLabel="Reset Export">
       {check('g-transparent', 'Transparent PNG', G.bgMode === 'transparent', (v) => set('bgMode', v ? 'transparent' : GRAIN_LOOKS[look].bgMode === 'transparent' ? 'solid' : GRAIN_LOOKS[look].bgMode))}

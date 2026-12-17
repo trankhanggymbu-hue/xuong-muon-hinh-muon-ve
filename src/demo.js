@@ -258,3 +258,38 @@ export function drawChair() {
   for (let i = 0; i < 2600; i++) { const a = rnd() * 6.283, r = Math.sqrt(rnd()) * 520; const px = 560 + Math.cos(a) * r, py = 1010 + Math.sin(a) * r * 0.34; x.fillStyle = grey(rnd() < 0.5 ? 20 : 210, 0.12); x.fillRect(px, py, 2, 2); }
   return cv;
 }
+
+// A figure behind frosted glass, both hands pressed against it, for Frosted Silhouette.
+export function drawSilhouette() {
+  const cv = document.createElement('canvas');
+  cv.width = DEMO_W; cv.height = DEMO_H;
+  const x = cv.getContext('2d');
+  const grey = (v, a = 1) => `rgba(${v},${v},${v},${a})`;
+  const g = x.createRadialGradient(540, 560, 80, 540, 640, 900);
+  g.addColorStop(0, grey(240)); g.addColorStop(1, grey(205));
+  x.fillStyle = g; x.fillRect(0, 0, DEMO_W, DEMO_H);
+  // body: head, neck, shoulders and torso, lighter where it is further back
+  const body = x.createLinearGradient(0, 300, 0, 1350);
+  body.addColorStop(0, grey(120)); body.addColorStop(0.55, grey(95)); body.addColorStop(1, grey(60));
+  x.fillStyle = body;
+  x.beginPath(); x.ellipse(560, 430, 112, 140, -0.08, 0, 7); x.fill();
+  x.beginPath();
+  x.moveTo(505, 540); x.lineTo(615, 540); x.lineTo(630, 640);
+  x.bezierCurveTo(760, 660, 800, 700, 820, 800); x.lineTo(830, 1350); x.lineTo(300, 1350); x.lineTo(310, 800);
+  x.bezierCurveTo(330, 700, 380, 660, 495, 640); x.closePath(); x.fill();
+  // arms reaching up to the glass
+  x.lineCap = 'round'; x.strokeStyle = grey(88);
+  x.lineWidth = 92; x.beginPath(); x.moveTo(360, 760); x.quadraticCurveTo(250, 600, 285, 410); x.stroke();
+  x.lineWidth = 86; x.beginPath(); x.moveTo(770, 780); x.quadraticCurveTo(850, 700, 820, 590); x.stroke();
+  // hands flat on the glass: the darkest, closest parts
+  const hand = (cx, cy, rot, k) => {
+    x.save(); x.translate(cx, cy); x.rotate(rot); x.scale(k, k); x.fillStyle = grey(38);
+    x.beginPath(); x.ellipse(0, 20, 62, 72, 0, 0, 7); x.fill();
+    [[-50, -20, -0.5, 70], [-24, -60, -0.15, 96], [4, -68, 0, 104], [30, -60, 0.15, 96], [52, -38, 0.35, 78]].forEach(([fx, fy, fr, len]) => {
+      x.save(); x.translate(fx, fy); x.rotate(fr); x.beginPath(); x.roundRect(-12, -len + 20, 24, len, 12); x.fill(); x.restore();
+    });
+    x.restore();
+  };
+  hand(290, 330, -0.25, 1); hand(815, 520, 0.2, 0.92);
+  return cv;
+}

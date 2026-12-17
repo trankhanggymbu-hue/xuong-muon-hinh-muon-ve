@@ -25,6 +25,8 @@ export const GRAIN_BASE = {
   // particles
   method: 'stipple', pSize: 1.2, density: 75, pOpacity: 90, spacing: 20, sizeVar: 30, opVar: 25, pSoft: 30, pCluster: 0, detail: 60, seed: 1,
   shape: 'circle', glyph: '+', dist: 'blue', invertLum: false, ditherType: 'blue', depth: 45, perspective: 35, viewAngle: 0, tilt: 0,
+  // wave lines
+  lineDir: 'patch', lineAngle: 0, patchScale: 50, bend: 35, lineSpacing: 6, lineWidth: 1.6, lineLength: 24, waveAmp: 1.6, waveLen: 9, zigzag: 45, irregular: 50, breakup: 35, underlay: 45, underlayBlur: 18,
   // tone
   brightness: 0, contrast: 0, gamma: 1, blackPoint: 0, whitePoint: 255, threshold: 50, shadowDensity: 100, midDensity: 100, highDensity: 100, sensitivity: 50, invert: false,
   toneCurve: [[0, 0], [1, 1]], densityCurve: [[0, 0], [1, 1]],
@@ -41,6 +43,8 @@ export const GRAIN_BASE = {
   hue: 0, saturation: 0, temperature: 0, colorVar: 0, colorMix: 100,
   // mask
   spill: true,
+  // combine: refraction and glitch layers, before or after the grain
+  fxRefract: false, fxRefractMode: 'fluted', fxRefractAmt: 70, fxRefractScale: 100, fxGlitch: false, fxGlitchAmt: 50, fxGlitchAnim: true, fxOrder: 'before',
   // motion
   motion: 'none', motionInt: 30, dur: 6, speed: 1, phaseOff: 0, easing: 'inout', loopOut: 'seamless', motionSeed: 1, grainLive: true,
   mDir: 90, mDist: 40, randomness: 30, mSoft: 50,
@@ -72,6 +76,8 @@ export const LOOKS = [
     hDiffusion: 25, softness: 22, halation: 12, halRadius: 45, monoAmt: 100, response: 'hybrid', film: 'soft', rolloff: 80, shadowNoise: 90, midNoise: 80, highNoise: 75,
     pSize: 0.8, density: 80, spacing: 15, dist: 'stochastic', edgeScatter: 15, scatterDist: 25,
     colorMode: 'original', bgColor: '#181818', motion: 'noise', motionInt: 15, dur: 4, loopOut: 'seamless', refresh: 24 }],
+  ['signal', 'Signal Lines', { mix: 100, method: 'waves', lineDir: 'contour', bend: 35, patchScale: 55, lineSpacing: 10, lineWidth: 3.4, lineLength: 30, waveAmp: 4, waveLen: 13, zigzag: 75, irregular: 60, breakup: 35,
+    underlay: 55, underlayBlur: 18, density: 95, pOpacity: 100, contrast: 20, sensitivity: 50, colorMode: 'mono', particleColor: '#ffffff', bgColor: '#000000', bloomInt: 0, bgGrain: 0, vignette: 0 }],
   ['ghost', 'Ghost Light', { mix: 90, shape: 'circle', pSize: 1.1, density: 85, sizeVar: 35, pOpacity: 90, opVar: 30, spacing: 12, dist: 'stochastic', detail: 55, sensitivity: 58,
     edgeScatter: 30, scatterDist: 60, scatterDensity: 55, dirMode: 'up', dirBias: 35, turbulence: 30, falloff: 55, diffAmount: 35, diffRadius: 55,
     bloomMode: 'grainy', bloomInt: 30, bloomRadius: 65, bloomThresh: 65, bloomGrain: 75, bloomPSize: 1,
@@ -85,12 +91,13 @@ export const GRAIN_SECTIONS = {
   analog: ['gain', 'exposure', 'noise', 'grainSize', 'roughness', 'grainContrast', 'clustering', 'blackLift', 'shadowNoise', 'midNoise', 'highNoise', 'rolloff', 'softness', 'hDiffusion',
     'halation', 'halRadius', 'stability', 'monoAmt', 'response', 'film', 'halColor', 'filmCurve'],
   particles: ['method', 'pSize', 'density', 'pOpacity', 'spacing', 'sizeVar', 'opVar', 'pSoft', 'pCluster', 'detail', 'seed', 'shape', 'glyph', 'dist', 'invertLum', 'ditherType',
-    'depth', 'perspective', 'viewAngle', 'tilt', 'mix', 'effectMix'],
+    'depth', 'perspective', 'viewAngle', 'tilt', 'lineDir', 'lineAngle', 'patchScale', 'bend', 'lineSpacing', 'lineWidth', 'lineLength', 'waveAmp', 'waveLen', 'zigzag', 'irregular', 'breakup', 'underlay', 'underlayBlur', 'mix', 'effectMix'],
   tone: ['brightness', 'contrast', 'gamma', 'blackPoint', 'whitePoint', 'threshold', 'shadowDensity', 'midDensity', 'highDensity', 'sensitivity', 'invert', 'toneCurve', 'densityCurve'],
   diffusion: ['diffAmount', 'diffRadius', 'edgeScatter', 'scatterDist', 'scatterDensity', 'dirMode', 'direction', 'dirBias', 'turbulence', 'noiseScale', 'falloff', 'dissolve', 'dissolveSoft', 'origin'],
   bloom: ['bloomMode', 'bloomInt', 'bloomRadius', 'bloomThresh', 'bloomSoft', 'bloomGrain', 'bloomPSize', 'glowFalloff', 'highlight', 'lightDiff', 'ambient', 'bloomColor', 'bloomAlpha'],
   background: ['bgMode', 'bgColor', 'bgColor2', 'bgGrain', 'bgGrainSize', 'bgGrainContrast', 'bgGrainOpacity', 'vignette', 'vignetteSoft', 'bgBlur'],
   color: ['colorMode', 'particleColor', 'shadowColor', 'midColor', 'highColor', 'stops', 'gradientStrength', 'hue', 'saturation', 'temperature', 'colorVar', 'colorMix'],
+  combine: ['fxRefract', 'fxRefractMode', 'fxRefractAmt', 'fxRefractScale', 'fxGlitch', 'fxGlitchAmt', 'fxGlitchAnim', 'fxOrder'],
   motion: ['motion', 'motionInt', 'dur', 'speed', 'phaseOff', 'easing', 'loopOut', 'motionSeed', 'grainLive', 'mDir', 'mDist', 'randomness', 'mSoft', 'expand', 'freq', 'densVar',
     'flowStrength', 'flowScale', 'swirl', 'evolve', 'flickAmt', 'flickSpeed', 'brightVar', 'persistence', 'evapProg', 'dissolveSpeed', 'lifetime', 'evapDist', 'evapTurb', 'fadeOut',
     'attract', 'attractRadius', 'assembly', 'overshoot', 'damping', 'evoSpeed', 'correlation', 'grainPersist', 'fluctuation', 'expFlicker', 'refresh', 'jitter', 'weave', 'grainOnly', 'keys'],
@@ -590,7 +597,7 @@ export function renderGrain(ctx, W, H, src, G0, opts = {}) {
     marks = splatter(W, H, colored);
     const E = (G.edgeScatter > 0 || G.motion === 'evaporation' || G.detail > 0) ? memo(edgeCache, k('edge', toneSig), () => edges(Lt, W, H, s)) : null;
     const inkAt = colored ? inkSampler(G, F, light, bg, adj, inkMono, photoBg) : null;
-    drawMarks(G, marks, { W, H, s, RH, D, E, F, emit, ph, I, inkAt, inkMono, time, light });
+    drawMarks(G, marks, { W, H, s, RH, D, E, F, emit, ph, I, inkAt, inkMono, time, light, Lt, k });
   }
   lastMarks = marks && emit ? { ...marks, ink: inkMono } : null;
 
@@ -815,7 +822,8 @@ function baseAngle(G, x, y, ox, oy) {
   }
 }
 
-function drawMarks(G, M, { W, H, s, RH, D, E, F, emit, ph, I, inkAt, inkMono, time, light }) {
+function drawMarks(G, M, { W, H, s, RH, D, E, F, emit, ph, I, inkAt, inkMono, time, light, Lt, k }) {
+  if (G.method === 'waves') return drawWaves(G, M, { W, H, s, D, Lt, emit, ph, I, inkAt, inkMono, k });
   const ox = G.origin.x * REF, oy = G.origin.y * RH, flow = fbmTile(G.seed + 11), flow2 = fbmTile(G.seed + 12);
   const nsc = (20 + G.noiseScale * 4) / 32, turb = (G.turbulence / 100) * Math.PI;
   const scat = G.edgeScatter / 100, sdens = G.scatterDensity / 100, sdist = G.scatterDist, fo = 1 + (G.falloff / 100) * 3, bias = G.dirBias / 100;
@@ -954,6 +962,66 @@ function drawMarks(G, M, { W, H, s, RH, D, E, F, emit, ph, I, inkAt, inkMono, ti
     let a = pa * (1 - ov * rnd(i, 32));
     if (stoch) { rad *= 0.6 + 0.8 * Math.min(1, dv); a *= 0.55 + 0.45 * Math.min(1, dv); }
     place(i, x, y, rad, a, j, wgt);
+  }
+}
+
+/* ---------- wave lines ---------- */
+
+// Line field per pixel: P, the line phase (one unit per line), and gx, gy, its change per
+// output pixel. Fixed and Patchwork: straight parallel lines, one direction per region.
+// Contour: horizontal lines pushed up and down by the picture's brightness, so they bend
+// around its forms like a scan.
+const fieldCache = cache(3), underCache = cache(3);
+function lineField(G, W, H, s, Lt, key) {
+  return memo(fieldCache, key, () => {
+    const n = W * H, P = new Float32Array(n), GX = new Float32Array(n), GY = new Float32Array(n), sp = Math.max(1, G.lineSpacing);
+    if (G.lineDir === 'contour') {
+      const b = blurF(Lt, W, H, Math.max(1, 10 * s)), K = (G.bend / 100) * 260 / sp;
+      for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+        const dx = (b[i + (x < W - 1 ? 1 : 0)] - b[i - (x > 0 ? 1 : 0)]) / (x > 0 && x < W - 1 ? 2 : 1), dy = (b[i + (y < H - 1 ? W : 0)] - b[i - (y > 0 ? W : 0)]) / (y > 0 && y < H - 1 ? 2 : 1);
+        P[i] = y / s / sp - K * b[i]; GX[i] = -K * dx; GY[i] = 1 / (s * sp) - K * dy;
+      }
+      return { P, GX, GY };
+    }
+    const fixed = G.lineDir === 'horizontal' ? 0 : G.lineDir === 'vertical' ? Math.PI / 2 : G.lineDir === 'angle' ? (-G.lineAngle * Math.PI) / 180 : null;
+    const T = fbmTile(G.seed + 41), sc = (80 + G.patchScale * 10) / 32;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+      const X = x / s, Y = y / s, a = fixed != null ? fixed : sampleL(T, X / sc, Y / sc) > 0 ? 0 : Math.PI / 2, c = Math.cos(a), sn = Math.sin(a);
+      P[i] = (-X * sn + Y * c) / sp; GX[i] = -sn / (s * sp); GY[i] = c / (s * sp);
+    }
+    return { P, GX, GY };
+  });
+}
+// Parallel wavy lines, broken into dashes by brightness, over a soft blurred glow.
+function drawWaves(G, M, { W, H, s, D, Lt, emit, ph, I, inkAt, inkMono, k }) {
+  const F = lineField(G, W, H, s, Lt, k('lines', [...toneSig, 'lineDir', 'lineAngle', 'patchScale', 'bend', 'lineSpacing', 'seed']));
+  const under = G.underlay > 0 ? memo(underCache, k('under', [...toneSig, 'underlayBlur']), () => blurF(Lt, W, H, Math.max(1, G.underlayBlur * s))) : null;
+  const sp = Math.max(1, G.lineSpacing), half = Math.max(0.3, (G.lineWidth * s) / 2), amp = G.waveAmp / sp, wl = Math.max(1, G.waveLen), zz = G.zigzag / 100;
+  const len = Math.max(1, G.lineLength), brk = G.breakup / 100, dens = G.density / 100, pa = G.pOpacity / 100, ua = G.underlay / 100;
+  const wave0 = I > 0 ? TAU * ph.f * Math.max(1, Math.round(G.speed)) : 0, seed = G.seed * 977, lim = half + 0.8, contour = G.lineDir === 'contour', irr = G.irregular / 100;
+  for (let y = 0, i = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, i++) {
+      let dv = D[i];
+      if (emit) dv *= emit[i];
+      const ink = inkAt ? inkAt(i, 0) : inkMono;
+      if (under && under[i] > 0.004) M.over(i, under[i] ** 1.3 * ua * (emit ? emit[i] : 1), ink);
+      if (dv <= 0.004) continue;
+      const gx = F.GX[i], gy = F.GY[i], gm = Math.hypot(gx, gy) || 1e-6, u = contour ? x / s : (x * gy - y * gx) / gm / s; // distance along the line, reference units
+      // Each dash gets its own wave phase and height (Irregularity), like a hand-drawn trace.
+      const r0 = Math.round(F.P[i]), h0 = r0 * 7919 + seed, s0 = Math.floor(u / len + rnd(h0, 92) * 7), js = rnd(h0 + s0, 93);
+      const w = (u / wl) * TAU + wave0 + irr * js * TAU, sw = Math.sin(w), wave = (sw * (1 - zz) + (2 / Math.PI) * Math.asin(sw) * zz) * (1 - irr * 0.6 * rnd(h0 + s0, 94));
+      const vv = F.P[i] + amp * wave, row = Math.round(vv), d = Math.abs(vv - row) / gm;
+      if (d > lim) continue;
+      const line = clamp(half + 0.5 - d, 0, 1);
+      // Dashes: each line is cut into segments (offset per line) that are kept whole or
+      // dropped; brighter places keep more and close the gaps between them.
+      const hk = row * 7919 + seed, t = u / len + rnd(hk, 92) * 7, i0 = Math.floor(t), f = t - i0;
+      const keep = Math.min(1, dv * dens * 1.35) ** (0.5 + brk * 1.1);
+      if (rnd(hk + i0, 91) >= keep) continue;
+      const gap = (0.08 + brk * 0.3) * (1 - Math.min(1, dv * 1.1)), edge = Math.min(f, 1 - gap - f) * len * s;
+      if (edge <= -0.5) continue;
+      M.over(i, line * pa * clamp(edge + 0.5, 0, 1), ink);
+    }
   }
 }
 
