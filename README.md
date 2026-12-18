@@ -9,6 +9,9 @@ Xưởng thử hiệu ứng cho ảnh và video, chạy hoàn toàn trong trình
 - **Distortion & Motion:** Refraction & Displacement (Prism Grid, Vertical Slice, Fluted Glass, Textured Glass), Scanline Glitch, Disintegration (Dust, Glyphs, Melt, Entropy)
 - **Brick:** Brick Mosaic
 - **Vision:** Thermal Vision (bản đồ nhiệt, hạt cảm biến, khung nhận diện tự động), Frosted Silhouette (bóng người sau kính mờ, tự tô vùng rõ bằng cọ)
+- **Bitmap** (nhóm Dot Matrix): điểm ảnh dither Bayer / Floyd–Steinberg / Atkinson, bảng màu tự chỉnh 2–8 màu, khe giữa điểm, glow
+- **Datamosh** (nhóm Distortion & Motion): Fragment Tear, Slip, Melt, Macroblock; chỉnh màu (duotone, hue, saturation, RGB split), grain/noise/dust
+- **Shatter** (nhóm Distortion & Motion): ảnh vỡ như kính (mảnh vỡ, mảnh vụn, viền sáng, tách lăng kính), vệt cầu vồng, nền kim loại lỏng, ô vỡ khối, khung và chữ HUD, scanline, tint/duotone, grain
 - **Motion FX** (ở Grain Field, Refraction, Scanline Glitch, Disintegration, Line Screen): Signal Tear (dải ngang kéo giãn theo đợt), Digital Rain (mưa vệt chéo, điểm ảnh nhấp nháy), Two-Color Finish
 - **Grain:** Grain Field (Fine Stipple, Noise Dither, Grainy Bloom, Point Cloud, Dust Field, Analog High-Gain Fine, Signal Lines, Ghost Light), kết hợp được với Refraction và Scanline Glitch
 
@@ -56,6 +59,9 @@ Lệnh dev chạy bản xem thử ở http://localhost:5210 và build lại mỗ
 | `src/grain.js`, `src/grainPanel.jsx` | Grain Field: hạt analog và tái dựng bằng hạt |
 | `src/thermal.js`, `src/thermalPanel.jsx` | Thermal Vision |
 | `src/frost.js`, `src/frostPanel.jsx` | Frosted Silhouette: frosted glass with painted sharp areas |
+| `src/bitmap.js`, `src/bitmapPanel.jsx` | Bitmap: dithered pixel grid with editable palette and glow |
+| `src/datamosh.js`, `src/datamoshPanel.jsx` | Datamosh: fragment tear, slip, melt, macroblock, with colour and grain |
+| `src/shatter.js`, `src/shatterPanel.jsx` | Shatter: glass shards, rainbow streaks, liquid-chrome background, HUD frames |
 | `src/motionfx.js`, `src/mfxPanel.jsx` | Motion FX (Signal Tear, Digital Rain) for Grain, Distortion and Ink |
 | `src/masks.js`, `src/windowPanel.jsx` | Clear Window |
 | `src/canvas.js` | Kích thước khung |
