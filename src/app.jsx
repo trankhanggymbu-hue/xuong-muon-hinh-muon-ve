@@ -18,6 +18,7 @@ import { DATAMOSH_DEFAULTS, datamoshTimeline } from './datamosh.js';
 import { DatamoshPanel } from './datamoshPanel.jsx';
 import { SHATTER_DEFAULTS, shatterTimeline } from './shatter.js';
 import { ShatterPanel } from './shatterPanel.jsx';
+import { FX_TOOLS, FX, FxPanel } from './fxPanel.jsx';
 import { MFX_DEFAULTS, MFX_PRESETS, mfxOn, mfxTimeline } from './motionfx.js';
 import { MotionFXPanel } from './mfxPanel.jsx';
 import { WINDOW_DEFAULTS, animated as masksAnimated } from './masks.js';
@@ -51,13 +52,14 @@ const PRESETS = {
   bitmap: { name: 'Bitmap', d: { ...levels, ...BITMAP_DEFAULTS } },
   datamosh: { name: 'Datamosh', d: { ...levels, ...DATAMOSH_DEFAULTS } },
   shatter: { name: 'Shatter', d: { ...levels, ...SHATTER_DEFAULTS } },
+  ...Object.fromEntries(Object.entries(FX).map(([id, f]) => [id, { name: f.name, d: { ...levels, ...f.D } }])),
   scan: { name: 'Scanline Glitch', d: { ...levels, bg: '#ffffff', mono: true, region: { x: 0.14, y: 0.26, w: 0.72, h: 0.38 }, sliceHeight: 22, sliceDensity: 50, shiftDistance: 190, shiftDir: 'both', smear: 160, scanlines: 25, animate: false, glitchRate: 8, seed: 1, ...mfx() } },
   dissolve: { name: 'Disintegration', d: { ...levels, fg: '#f4ead6', bg: '#050505', mode: 'dust', motion: 'static', flowDir: -90, stretch: 55, viscosity: 50, dripDensity: 45, origin: { x: 0.12, y: 0.35 }, scatter: 50, cohesion: 50, fragSize: 40, still: false, loopOut: 'pingpong', loopDur: 4, maxDissolve: 75, easing: 'inout', regionMode: 'full', region: { x: 0.1, y: 0.1, w: 0.5, h: 0.8 }, progress: 45, dissolveDir: 0, driftDir: 180, driftDistance: 320, softness: 45, dustDensity: 80, dustSize: 3.2, turbulence: 45, trails: 45, glyphDensity: 80, glyphSize: 13, charset: ' .:-=+*/\\|<>[]{}01#%&', rowSpacing: 115, rowStretch: 30, glowStrength: 35, glowRadius: 12, animate: false, animStart: 0, animEnd: 100, animFrom: 0, animTo: 100, seed: 1, ...mfx() } },
 };
-const isGrid = (id) => !['scan', 'dissolve', 'lines', 'refract', 'brick', 'grain', 'thermal', 'frost', 'bitmap', 'datamosh', 'shatter'].includes(id);
+const isGrid = (id) => !['scan', 'dissolve', 'lines', 'refract', 'brick', 'grain', 'thermal', 'frost', 'bitmap', 'datamosh', 'shatter', ...Object.keys(FX)].includes(id);
 const IDS = Object.keys(PRESETS);
 // Presets as the picker groups them. Dot Matrix stays the name of the first group.
-const GROUPS = [['Dot Matrix', ['printed', 'halftone', 'char', 'led', 'bitmap']], ['Ink', ['lines']], ['Distortion & Motion', ['refract', 'scan', 'dissolve', 'datamosh', 'shatter']], ['Brick', ['brick']], ['Grain', ['grain']], ['Vision', ['thermal', 'frost']]];
+const GROUPS = [['Dot Matrix', ['printed', 'halftone', 'char', 'led', 'bitmap', 'collage', 'symbols']], ['Ink', ['lines', 'copier']], ['Distortion & Motion', ['refract', 'scan', 'dissolve', 'datamosh', 'shatter', 'liquid', 'stretch', 'vhs']], ['Brick', ['brick']], ['Grain', ['grain']], ['Vision', ['thermal', 'frost']]];
 const defaults = () => structuredClone(Object.fromEntries(IDS.map((k) => [k, PRESETS[k].d])));
 
 const pct = (v) => `${v}%`, px = (v) => `${v} px`;
@@ -372,7 +374,11 @@ function Thumb({ id }) {
       r.fillStyle = '#111'; r.fillRect(0, 0, 320, 88);
       r.fillStyle = g; r.beginPath(); r.arc(160, 44, 70, 0, 7); r.fill();
     }
-    const d = PRESETS[id].d, full = { x: 0, y: 0, w: 1, h: 1 }, S = id === 'brick' ? { ...d, brickSize: 70 } : id === 'lines' ? { ...d, lineSpacing: 20 } : id === 'refract' ? { ...d, prism: { ...d.prism, tileW: 260, tileH: 260 } } : !isGrid(id) ? { ...d, region: full, sliceHeight: 26, shiftDistance: 330, sliceDensity: 70, progress: 50, driftDistance: 420, dustSize: 7, dustDensity: 50 } : { ...d, cell: 54, invert: id === 'led', glowRadius: 60, smear: 0 };
+    if (FX[id]) { // these four live on colour: a warm shape on blue
+      r.fillStyle = '#34506b'; r.fillRect(0, 0, 320, 88); const f = r.createLinearGradient(90, 0, 230, 88); f.addColorStop(0, '#ffd0a8'); f.addColorStop(0.5, '#f0501e'); f.addColorStop(1, '#6b0f08');
+      r.fillStyle = f; r.beginPath(); r.arc(160, 62, 56, 0, 7); r.fill();
+    }
+    const d = PRESETS[id].d, full = { x: 0, y: 0, w: 1, h: 1 }, S = id === 'brick' ? { ...d, brickSize: 70 } : id === 'lines' ? { ...d, lineSpacing: 20 } : id === 'refract' ? { ...d, prism: { ...d.prism, tileW: 260, tileH: 260 } } : !isGrid(id) ? { ...d, region: full, sliceHeight: 26, shiftDistance: 330, sliceDensity: 70, progress: 50, driftDistance: 420, dustSize: 7, dustDensity: 50, ...(id === 'symbols' ? { cell: 74 } : id === 'collage' ? { fine: 34, steps: 4 } : id === 'liquid' ? { keep: 0, calm: 0, waveW: 70, dripW: 90 } : {}) } : { ...d, cell: 54, invert: id === 'led', glowRadius: 60, smear: 0 };
     renderEffect(ref.current.getContext('2d'), 320, 88, { draw: ramp, w: 320, h: 88 }, id, S);
   }, [id]);
   return <canvas ref={ref} width="320" height="88" aria-hidden="true" />;
@@ -390,7 +396,7 @@ function App() {
     chair: { kind: 'demo', name: 'Built-in chair', w: DEMO_W, h: DEMO_H, draw: drawChair() },
     silhouette: { kind: 'demo', name: 'Built-in silhouette', w: DEMO_W, h: DEMO_H, draw: drawSilhouette() },
   }), []);
-  const demoFor = (id) => (id === 'grain' ? demos.chair : id === 'frost' ? demos.silhouette : ['lines', 'refract', 'brick', 'thermal', 'bitmap', 'datamosh', 'shatter'].includes(id) ? demos.portrait : demos.cat);
+  const demoFor = (id) => (id === 'grain' ? demos.chair : id === 'frost' ? demos.silhouette : ['lines', 'refract', 'brick', 'thermal', 'bitmap', 'datamosh', 'shatter', ...Object.keys(FX)].includes(id) ? demos.portrait : demos.cat);
   const [src, setSrc] = useState(demos.cat);
   const [preset, setPreset] = useState('printed');
   const [all, setAll] = useState(defaults);
@@ -442,7 +448,8 @@ function App() {
     : preset === 'frost' ? frostTimeline(S)
     : preset === 'bitmap' ? bitmapTimeline(S)
     : preset === 'datamosh' ? datamoshTimeline(S)
-    : preset === 'shatter' ? shatterTimeline(S) : null;
+    : preset === 'shatter' ? shatterTimeline(S)
+    : FX[preset] ? FX[preset].timeline(S) : null;
   // Motion FX runs within the effect's own loop, or gives a still a loop of its own.
   const fxOn = mfxOn(preset, S), em = emOwn || (fxOn ? mfxTimeline(S.mfx) : null);
   const maskAnim = masksAnimated(win);
@@ -724,7 +731,7 @@ function App() {
       if (back.playing) { if (v) v.play().catch(() => {}); else setPlaying(true); }
       schedule();
     }
-    if (done) await save(done.blob, `${stem(src.name)}-${preset}${stillOn ? `-${T ? T.glassMotion : Gk ? `${S.look}-${Gk.motion}` : preset === 'thermal' ? 'thermal' : preset === 'frost' || preset === 'bitmap' ? `${preset}-${S.motion}` : preset === 'datamosh' ? `datamosh-${S.mode}` : preset === 'shatter' ? `shatter-${S.look}` : S.motion || 'window'}-loop` : ''}.${format}`, ` ${done.W} × ${done.H} px, ${done.frames} frames${done.dropped > done.frames * 0.03 ? `; ${done.dropped} were skipped because this computer could not keep up. A smaller size will be smoother` : ''}.`);
+    if (done) await save(done.blob, `${stem(src.name)}-${preset}${stillOn ? `-${T ? T.glassMotion : Gk ? `${S.look}-${Gk.motion}` : preset === 'thermal' ? 'thermal' : preset === 'frost' || preset === 'bitmap' ? `${preset}-${S.motion}` : preset === 'datamosh' ? `datamosh-${S.mode}` : preset === 'shatter' || FX[preset] ? `${S.look}` : S.motion || 'window'}-loop` : ''}.${format}`, ` ${done.W} × ${done.H} px, ${done.frames} frames${done.dropped > done.frames * 0.03 ? `; ${done.dropped} were skipped because this computer could not keep up. A smaller size will be smoother` : ''}.`);
   };
 
   /* --- split divider --- */
@@ -772,6 +779,7 @@ function App() {
             {preset === 'refract' && S.mode === 'slice' && guide && mode !== 'original' && !job && <FocusLine value={M.focus} angle={M.angle} onChange={(v) => setM('focus', v)} frame={frameRef} />}
             {preset === 'brick' && stillOn && ['build', 'break', 'flip'].includes(S.motion) && guide && mode !== 'original' && !job && <OriginDot value={S.motionOrigin} onChange={(v) => set('motionOrigin', v)} frame={frameRef} />}
             {Gk && (Gk.dirMode === 'radial' || (stillOn && ['breathing', 'evaporation'].includes(Gk.motion))) && guide && mode !== 'original' && !job && <OriginDot value={Gk.origin} onChange={(v) => setG('origin', v)} frame={frameRef} />}
+            {FX_TOOLS[preset] && FX_TOOLS[preset][frostTool] && mode !== 'original' && !job && <FrostPaint S={S} setMany={setMany} tool={frostTool} setTool={setFrostTool} frame={frameRef} tools={FX_TOOLS[preset]} />}
             {preset === 'frost' && frostTool && mode !== 'original' && !job && <FrostPaint S={S} setMany={setMany} tool={frostTool} setTool={setFrostTool} frame={frameRef} />}
             {picking && <div className="picker" onClick={pickAt} aria-label="Click to pick the key colour" />}
             {mode === 'split' && <>
@@ -934,7 +942,11 @@ function App() {
             slider={(k, label, min, max, step, fmt, disabled) => <Slider key={k} k={`sh${k}`} {...{ label, min, max, step, fmt, disabled }} value={S[k]} def={defaults().shatter[k]} set={(_, v) => set(k, v)} />}
             check={(id, label, value, onChange) => <Check key={id} id={id} label={label} value={value} onChange={onChange} />}
             swatch={(k, label) => <Swatch key={k} id={`sh-${k}`} label={label} value={S[k]} onChange={(v) => set(k, v)} />} />}
-          {preset !== 'brick' && preset !== 'grain' && preset !== 'thermal' && preset !== 'frost' && preset !== 'bitmap' && preset !== 'datamosh' && preset !== 'shatter' && <>
+          {FX[preset] && <FxPanel key={preset} id={preset} tool={frostTool} setTool={setFrostTool} S={S} set={set} setMany={setMany} resetKeys={resetKeys} frame={currentFrame} srcKey={`${src.name}|${CW}x${CH}`}
+            slider={(k, label, min, max, step, fmt, disabled) => <Slider key={k} k={`${preset}-${k}`} {...{ label, min, max, step, fmt, disabled }} value={S[k]} def={defaults()[preset][k]} set={(_, v) => set(k, v)} />}
+            check={(id, label, value, onChange) => <Check key={id} id={id} label={label} value={value} onChange={onChange} />}
+            swatch={(k, label) => <Swatch key={k} id={`${preset}-${k}`} label={label} value={S[k]} onChange={(v) => set(k, v)} />} />}
+          {!FX[preset] && preset !== 'brick' && preset !== 'grain' && preset !== 'thermal' && preset !== 'frost' && preset !== 'bitmap' && preset !== 'datamosh' && preset !== 'shatter' && <>
           <h2>Levels</h2>
           {props([['black', 'Black Point', 0, 255, 1, String], ['white', 'White Point', 0, 255, 1, String], ['mid', 'Midtones', 0.4, 2.5, 0.05, (v) => v.toFixed(2)]])}
           <Check id="invert" label="Invert" value={S.invert} onChange={(v) => set('invert', v)} />
@@ -960,7 +972,7 @@ function App() {
             slider={(k, label, min, max, step, fmt, disabled) => <Slider key={k} k={`fx${k}`} {...{ label, min, max, step, fmt, disabled }} value={(S.mfx || MFX_DEFAULTS)[k]} def={MFX_DEFAULTS[k]} set={(_, v) => setMfx({ [k]: v })} />}
             check={(id, label, value, onChange) => <Check key={id} id={id} label={label} value={value} onChange={onChange} />}
             swatch={(k, label) => <Swatch key={k} id={`mfx-${k}`} label={label} value={(S.mfx || MFX_DEFAULTS)[k]} onChange={(v) => setMfx({ [k]: v })} />} />}
-          {preset === 'grain' || preset === 'thermal' || preset === 'frost' || preset === 'bitmap' || preset === 'datamosh' || preset === 'shatter' ? null : preset === 'refract'
+          {FX[preset] || preset === 'grain' || preset === 'thermal' || preset === 'frost' || preset === 'bitmap' || preset === 'datamosh' || preset === 'shatter' ? null : preset === 'refract'
             ? S.mode !== 'textured' && <button className="reset" onClick={() => setAll((a) => ({ ...a, refract: { ...a.refract, [S.mode]: defaults().refract[S.mode] } }))}>Reset {MODES.find(([k]) => k === S.mode)[1]}</button>
             : <button className="reset" onClick={() => setAll((a) => ({ ...a, [preset]: defaults()[preset] }))}>{preset === 'brick' ? 'Reset All Brick Settings' : 'Reset Preset'}</button>}
         </div>

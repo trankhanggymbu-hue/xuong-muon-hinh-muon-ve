@@ -92,12 +92,20 @@ export function GlassPanel({ G, set, setMany, resetKeys, resetAll, frame, isVide
     </Fold>
 
     <Fold title="Glass Pattern" open onReset={() => resetKeys(GLASS_SECTIONS.pattern)}>
-      <Buttons label="Pattern Type" value={G.pattern} onChange={(v) => set('pattern', v)} options={[['square', 'Square'], ['rect', 'Rectangular'], ['diamond', 'Diamond'], ['ribbed', 'Ribbed'], ['rounded', 'Rounded'], ['irregular', 'Irregular']]} />
+      <Buttons label="Pattern Type" value={G.pattern} onChange={(v) => set('pattern', v)} options={[['square', 'Square'], ['rect', 'Rectangular'], ['diamond', 'Diamond'], ['ribbed', 'Ribbed'], ['rounded', 'Rounded'], ['irregular', 'Irregular'], ['mirror', 'Mirror Tiles'], ['wired', 'Wired'], ['rolled', 'Rolled']]} />
       {slider('cellW', 'Cell Width', 4, 200, 1, px)}
       {slider('cellH', 'Cell Height', 4, 200, 1, px, G.lockAspect)}
       {check('lockAspect', 'Lock Aspect Ratio', G.lockAspect, (v) => setMany(v ? { lockAspect: true, cellH: G.cellW } : { lockAspect: false }))}
       {sliders([['patternRot', 'Pattern Rotation', 0, 360, 1, deg], ['cornerRadius', 'Corner Radius', 0, 50, 1, pct], ['cellGap', 'Cell Gap', 0, 20, 1, pct],
         ['offsetX', 'Pattern Offset X', -100, 100, 1, pct], ['offsetY', 'Pattern Offset Y', -100, 100, 1, pct], ['irregularity', 'Pattern Irregularity', 0, 100, 1, pct]])}
+      {G.pattern === 'mirror' && sliders([['tileTilt', 'Tile Tilt', 0, 100, 1, pct], ['strayTiles', 'Stray Tiles', 0, 60, 1, pct], ['missingTiles', 'Missing Tiles', 0, 40, 1, pct], ['ripple', 'Ripple Strength', 0, 100, 1, pct], ['rippleArea', 'Ripple Area', 0, 100, 1, pct],
+        ['bow', 'Wall Curve', -100, 100, 1, signed], ['panelEvery', 'Tiles per Panel', 0, 20, 1, (v) => (v ? String(v) : 'Off')], ['pins', 'Pin Dots', 0, 100, 1, pct]])}
+      {G.pattern === 'wired' && sliders([['lenses', 'Lenses per Square', 1, 8, 1, String], ['repeatX', 'Repeat Sideways', 0, 100, 1, pct], ['repeatY', 'Repeat Up and Down', 0, 100, 1, pct], ['wireWave', 'Wire Waviness', 0, 100, 1, pct], ['wireShine', 'Wire Shine', 0, 100, 1, pct]])}
+      {G.pattern === 'rolled' && sliders([['pebbleBend', 'Pebble Bend', 0, 100, 1, pct], ['pebbleVary', 'Pebble Variation', 0, 100, 1, pct], ['sideShade', 'Dark Sides', 0, 100, 1, pct]])}
+      {(G.pattern === 'mirror' || G.pattern === 'wired') && <>
+        {slider('lineWidth', G.pattern === 'wired' ? 'Wire Thickness' : 'Joint Width', 0, 100, 1, pct)}
+        <div className="swatches">{swatch('lineColor', G.pattern === 'wired' ? 'Wire Color' : 'Joint Color')}</div>
+      </>}
       <button className="reset" onClick={() => newSeed('patternSeed')}>New Random Seed</button>
     </Fold>
 
@@ -141,6 +149,7 @@ export function GlassPanel({ G, set, setMany, resetKeys, resetAll, frame, isVide
 
     <Fold title="Motion" open={G.glassMotion !== 'none'} onReset={() => resetKeys(GLASS_SECTIONS.motion)}>
       <Buttons label="Motion" value={G.glassMotion} onChange={(v) => set('glassMotion', v)} options={[['none', 'None'], ['drift', 'Glass Drift'], ['wave', 'Refraction Wave'], ['liquid', 'Liquid Glass'], ['breathing', 'Breathing'], ['rotate', 'Rotating Grid'], ['scan', 'Glass Scan']]} />
+      {!isVideo && ['mirror', 'wired', 'rolled'].includes(G.pattern) && ['drift', 'rotate'].includes(G.glassMotion) && <p className="hint">This glass sways and returns, so its loop closes.</p>}
       {isVideo && <p className="hint">Motion animates still images. With a video the glass stays still over the clip.</p>}
       {!isVideo && G.glassMotion !== 'none' && <>
         {sliders([['motionAmount', 'Motion Amount', 0, 100, 1, pct], ['speed', 'Speed', 1, 4, 1, (v) => `${v}× per loop`], ['direction', 'Direction', 0, 360, 5, deg], ['waveFreq', 'Wave Frequency', 1, 12, 1, String],

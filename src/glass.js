@@ -14,6 +14,14 @@ import { blurRGBA } from './refract.js';
 export const GLASS_DEFAULTS = {
   // pattern
   pattern: 'square', cellW: 32, cellH: 32, lockAspect: true, patternRot: 0, cornerRadius: 18, cellGap: 4, offsetX: 0, offsetY: 0, irregularity: 15, patternSeed: 1,
+  // mirror tiles
+  tileTilt: 40, strayTiles: 8, missingTiles: 2, ripple: 45, rippleArea: 45, bow: 45, panelEvery: 5, pins: 40,
+  // wired glass
+  lenses: 3, repeatX: 55, repeatY: 45, wireWave: 35, wireShine: 45,
+  // rolled glass
+  pebbleBend: 60, pebbleVary: 55, sideShade: 45,
+  // joints and wires
+  lineWidth: 35, lineColor: '#17130d',
   // refraction
   strength: 60, dispX: 0, dispY: 0, thickness: 55, curvature: 45, magnification: 100, noise: 20, noiseScale: 40, edgeDistortion: 35, chroma: 8, mix: 100,
   // material
@@ -28,7 +36,7 @@ export const GLASS_DEFAULTS = {
   glassMotion: 'none', motionAmount: 50, speed: 1, direction: 0, waveFreq: 3, motionScale: 50, phase: 0, rotationSpeed: 1, turbulence: 20, loopDur: 4, easing: 'inout', loopOut: 'seamless', motionSeed: 1,
 };
 export const GLASS_SECTIONS = {
-  pattern: ['pattern', 'cellW', 'cellH', 'lockAspect', 'patternRot', 'cornerRadius', 'cellGap', 'offsetX', 'offsetY', 'irregularity', 'patternSeed'],
+  pattern: ['pattern', 'cellW', 'cellH', 'lockAspect', 'patternRot', 'cornerRadius', 'cellGap', 'offsetX', 'offsetY', 'irregularity', 'patternSeed', 'tileTilt', 'strayTiles', 'missingTiles', 'ripple', 'rippleArea', 'bow', 'panelEvery', 'pins', 'lenses', 'repeatX', 'repeatY', 'wireWave', 'wireShine', 'pebbleBend', 'pebbleVary', 'sideShade', 'lineWidth', 'lineColor'],
   refraction: ['strength', 'dispX', 'dispY', 'thickness', 'curvature', 'magnification', 'noise', 'noiseScale', 'edgeDistortion', 'chroma', 'mix'],
   material: ['material', 'roughness', 'frost', 'frostScale', 'blur', 'diffusion', 'bevel', 'edgeHighlight', 'shadow', 'specular', 'lightAngle', 'lightPower', 'tint', 'tintOpacity'],
   grain: ['grainType', 'grainAmount', 'grainSize', 'grainContrast', 'grainDensity', 'grainSoftness', 'grainSeed', 'grainHigh', 'grainShadow', 'textureOpacity', 'grainBlend', 'grainAnimated'],
@@ -50,6 +58,9 @@ export const GLASS_PRESETS = [
   ['roughPrism', 'Rough Prism', { pattern: 'square', cellW: 28, cellH: 28, irregularity: 55, strength: 85, thickness: 70, curvature: 55, noise: 65, noiseScale: 25, edgeDistortion: 75, chroma: 30, ...MATERIALS.rough, grainAmount: 20, grainType: 'coarse', colorMode: 'original' }],
   ['iceGlass', 'Ice Glass', { pattern: 'irregular', cellW: 46, cellH: 46, irregularity: 70, strength: 55, thickness: 60, curvature: 60, noise: 70, noiseScale: 65, edgeDistortion: 50, chroma: 12, ...MATERIALS.ice, grainAmount: 10, grainType: 'fine', colorMode: 'original' }],
   ['vintageGlass', 'Vintage Glass', { pattern: 'rounded', cellW: 48, cellH: 48, cornerRadius: 45, strength: 45, thickness: 50, curvature: 55, noise: 30, edgeDistortion: 25, chroma: 4, ...MATERIALS.vintage, grainType: 'film', grainAmount: 35, grainSize: 1.6, temperature: 25, saturation: -20, colorMode: 'original' }],
+  ['mirrorTiles', 'Mirror Tiles', { pattern: 'mirror', cellW: 27, cellH: 27, cornerRadius: 0, cellGap: 0, irregularity: 0, strength: 60, thickness: 40, curvature: 20, noise: 6, edgeDistortion: 0, chroma: 0, ...MATERIALS.clear, roughness: 0, edgeHighlight: 10, shadow: 15, specular: 8, lightPower: 35, contrast: 12, saturation: 10 }],
+  ['wiredGlass', 'Wired Glass', { pattern: 'wired', cellW: 58, cellH: 61, lockAspect: false, cornerRadius: 0, cellGap: 0, irregularity: 6, strength: 60, thickness: 50, curvature: 30, noise: 12, edgeDistortion: 0, chroma: 3, ...MATERIALS.clear, roughness: 22, blur: 14, edgeHighlight: 0, shadow: 10, specular: 6, lightPower: 40, lineWidth: 34, lineColor: '#3a2f16', contrast: 10, saturation: 12, temperature: 10 }],
+  ['rolledGlass', 'Rolled Glass', { pattern: 'rolled', cellW: 21, cellH: 52, lockAspect: false, cornerRadius: 40, cellGap: 0, irregularity: 18, strength: 65, thickness: 55, curvature: 55, noise: 15, noiseScale: 25, edgeDistortion: 10, chroma: 3, ...MATERIALS.clear, roughness: 0, blur: 5, bevel: 45, edgeHighlight: 25, shadow: 30, specular: 8, lightAngle: 100, lightPower: 70, tint: '#cfe6ea', tintOpacity: 14, contrast: 12, saturation: -25 }],
 ];
 
 /* ---------- helpers ---------- */
@@ -118,6 +129,12 @@ export function glassPhase(G, time) {
 
 /* ---------- displacement map ---------- */
 
+// Mirror tiles, wired glass and rolled glass: they set their own cells, bends and lines.
+const SPECIAL = ['mirror', 'wired', 'rolled'];
+// how much of a pixel a line covers: distance and half width in reference px
+const cover = (dist, hw, s) => Math.max(0, Math.min(dist * s + 0.5, hw * s) - Math.max(dist * s - 0.5, -hw * s));
+const near = (v) => Math.abs(v - Math.round(v)); // distance to the closest whole number
+
 const mapCache = cache(2);
 // For every output pixel: where to sample (dx, dy in output px), light (shade, spec) and
 // how much glass covers it (k, 0 under a Glass Scan window).
@@ -126,15 +143,19 @@ function glassMap(G, W, H, RH, s, time, still) {
   const t = moving ? glassPhase(G, time) : 0;
   const key = [W, H, RH.toFixed(2), ...GLASS_SECTIONS.pattern.map((k) => G[k]), ...GLASS_SECTIONS.refraction.map((k) => G[k]),
     G.roughness, G.frost, G.frostScale, G.bevel, G.edgeHighlight, G.shadow, G.specular, G.lightAngle, G.lightPower, moving ? [G.glassMotion, t, G.motionAmount, G.speed, G.direction, G.waveFreq, G.motionScale, G.rotationSpeed, G.turbulence, G.motionSeed] : ''].join('|');
+  const special = SPECIAL.includes(G.pattern);
   return mapCache(key, () => {
-    const n = W * H, DX = new Float32Array(n), DY = new Float32Array(n), SH = new Float32Array(n), SP = new Float32Array(n), K = new Float32Array(n);
+    const n = W * H, DX = new Float32Array(n), DY = new Float32Array(n), SH = new Float32Array(n), LN = special ? new Float32Array(n) : null, LL = special ? new Float32Array(n) : null, SP = new Float32Array(n), K = new Float32Array(n);
     const tab = cellTable(G), R = tab.R;
     let cw = G.cellW, ch = G.lockAspect ? G.cellW : G.cellH;
     let rot = (G.patternRot * Math.PI) / 180, ox = (G.offsetX / 100) * cw, oy = (G.offsetY / 100) * ch;
     let str = G.strength / 100, curvBoost = 1, mag = G.magnification / 100;
     const amt = G.motionAmount / 100, cycles = Math.max(1, Math.round(G.speed)), dir = (G.direction * Math.PI) / 180, mdx = Math.cos(dir), mdy = -Math.sin(dir);
     if (moving) {
-      if (G.glassMotion === 'drift') { // whole cells per loop in each axis, so it closes seamlessly
+      // these patterns never repeat exactly, so they sway and return instead of travelling
+      if (special && G.glassMotion === 'drift') { const a = Math.sin(2 * Math.PI * t * cycles) * amt * Math.min(cw, ch) * 4; ox += mdx * a; oy += mdy * a; }
+      else if (special && G.glassMotion === 'rotate') rot += Math.sin(2 * Math.PI * t * cycles * Math.max(1, Math.round(G.rotationSpeed))) * amt * 0.3;
+      else if (G.glassMotion === 'drift') { // whole cells per loop in each axis, so it closes seamlessly
         const span = Math.max(1, Math.round(amt * 8)) * cycles;
         ox += Math.round(mdx * span) * cw * t; oy += Math.round(mdy * span) * ch * t;
       } else if (G.glassMotion === 'rotate') rot += t * (Math.PI / 2) * Math.max(1, Math.round(G.rotationSpeed)) * cycles;
@@ -150,6 +171,12 @@ function glassMap(G, W, H, RH, s, time, still) {
     const diamond = G.pattern === 'diamond', ribbed = G.pattern === 'ribbed', irregular = G.pattern === 'irregular';
     const wave = moving && G.glassMotion === 'wave', liquid = moving && G.glassMotion === 'liquid', scan = moving && G.glassMotion === 'scan';
     const mScale = 60 + (G.motionScale / 100) * 600, turb = G.turbulence / 100, wf = G.waveFreq / 4, seedP = 600 + G.patternSeed;
+    const mirror = G.pattern === 'mirror', wired = G.pattern === 'wired', rolled = G.pattern === 'rolled';
+    const hs = (a, b, k) => hash(a, b, seedP + k), bell = (a, b, k) => hs(a, b, k) + hs(a, b, k + 1) + hs(a, b, k + 2) - 1.5;
+    const tilt = (G.tileTilt / 100) ** 1.5 * REF * 0.22, stray = G.strayTiles / 100, missing = G.missingTiles / 100, rip = (G.ripple / 100) * cell * 7, ripAt = 0.75 - (G.rippleArea / 100) * 1.6;
+    const bow = (G.bow / 100) * REF, every = Math.round(G.panelEvery), pins = G.pins / 100, hw = (G.lineWidth / 100) ** 1.3 * cell * 0.075;
+    const lens = Math.max(1, Math.round(G.lenses)), repX = (G.repeatX / 100) * cw * 2.4, repY = (G.repeatY / 100) * ch * 2.4, wob = (G.wireWave / 100) * cell * 0.09, shine = G.wireShine / 100;
+    const pBend = (G.pebbleBend / 100) * 7, pVary = G.pebbleVary / 100, side = G.sideShade / 100;
     let ci = NaN, cj = NaN, jx = 0, jy = 0; // last cell, so its seeded offsets are worked out once
     for (let y = 0, p = 0; y < H; y++) {
       const ry = (y + 0.5) / s - cy;
@@ -162,14 +189,25 @@ function glassMap(G, W, H, RH, s, time, still) {
         }
         let pu = u, pv = v;
         if (diamond) { pu = (u + v) * 0.7071; pv = (v - u) * 0.7071; }
-        const i = Math.floor(pu / cw), j = ribbed ? 0 : Math.floor(pv / ch);
+        if (mirror && bow) { const xn = rx / REF, yn = ry / RH; pv += bow * (0.16 * xn + 0.14 * xn * xn); pu += bow * 0.05 * yn * yn; } // a curved wall
+        let i = Math.floor(pu / cw), j = ribbed ? 0 : Math.floor(pv / ch);
         let lu = pu / cw - i - 0.5, lv = ribbed ? 0 : pv / ch - j - 0.5;
-        if (irr > 0 && !ribbed) {
+        if (rolled) { // rows of upright pebbles; row heights, pebble widths and joints all vary
+          const q0 = 0.55 * pVary, wv = 0.16 * pVary, row = pv / ch + wv * sampleN(nzT, pu / cw * 9, 0.5 + pv / ch * 3), e = (a) => a + (hs(a, 3, 20) - 0.5) * q0;
+          j = Math.floor(row); if (row < e(j)) j--; else if (row >= e(j + 1)) j++;
+          lv = (row - e(j)) / (e(j + 1) - e(j)) - 0.5;
+          const col = pu / cw + hs(j, 7, 21) + wv * sampleN(nzT, pu / cw * 6 + 40, pv / ch * 26), f = (a) => a + (hs(a, j, 22) - 0.5) * q0 * 1.2;
+          i = Math.floor(col); if (col < f(i)) i--; else if (col >= f(i + 1)) i++;
+          lu = (col - f(i)) / (f(i + 1) - f(i)) - 0.5;
+          lu = clamp(lu, -0.5, 0.4999); lv = clamp(lv, -0.5, 0.4999);
+        }
+        if (irr > 0 && !ribbed && !special) {
           if (i !== ci || j !== cj) { ci = i; cj = j; jx = (hash(i, j, seedP) - 0.5) * irr * 0.18; jy = (hash(i, j, seedP + 1) - 0.5) * irr * 0.18; }
           lu = clamp(lu + jx, -0.5, 0.4999); lv = clamp(lv + jy, -0.5, 0.4999);
         }
         const ti = clamp(((lu + 0.5) * R) | 0, 0, R - 1), tj = clamp(((lv + 0.5) * R) | 0, 0, R - 1), q = tj * R + ti;
         let h = tab.h[q], gu = tab.gx[q] * curvBoost, gv = tab.gy[q] * curvBoost;
+        if (special) { const f = mirror ? 0.12 : wired ? 0.1 : 0.16; gu *= f; gv *= rolled ? 0.05 : f; } // flatter than moulded blocks
         const rimv = tab.rim[q];
         if (diamond) { const a = gu, b = gv; gu = (a - b) * 0.7071; gv = (a + b) * 0.7071; }
         let k = 1;
@@ -190,20 +228,64 @@ function glassMap(G, W, H, RH, s, time, still) {
         if (liquid) { const lq = amt * cell * 0.8; du += lq * sampleN(lqT, nx / mScale * 4, ny / mScale * 4); dv += lq * sampleN(lqT, ny / mScale * 4 + 33, nx / mScale * 4 + 17); }
         if (rough) { du += rough * sampleN(rgT, u / 4, v / 4); dv += rough * sampleN(rgT, v / 4 + 71, u / 4 + 29); }
         if (frost) { du += frost * sampleN(frT, u * 0.9, v * 0.9); dv += frost * sampleN(frT, v * 0.9 + 13, u * 0.9 + 57); }
+        let dim = 1, line = 0, glow = 0; // darkening, joint or wire coverage, light on the wire
+        if (mirror) {
+          // every tile hangs at its own small angle, so it reflects a slightly different spot
+          const odd = hs(i, j, 30) < stray ? 5 : 1, tk = tilt * odd * st * 1.6 * curvBoost;
+          du += bell(i, j, 31) * tk; dv += bell(i, j, 34) * tk;
+          const zone = smooth(ripAt, ripAt + 0.45, sampleN(nzT, i * 2.3 + 11, j * 2.3 + 5) + (hs(i, j, 37) - 0.5) * 0.5);
+          if (zone > 0 && rip) { // uneven backing ripples the reflection
+            const a = hs(i, j, 38) * 256, b = hs(i, j, 39) * 256, r = rip * zone * st * 1.6;
+            du += r * sampleN(nzT, lu * 120 + lv * 50 + a, lv * 90 + b); dv += r * sampleN(nzT, lv * 120 - lu * 40 + b, lu * 80 + a + 90);
+          }
+          dim = hs(i, j, 40) < missing ? 0.05 : 1 + (hs(i, j, 41) - 0.5) * 0.16 * Math.min(1, G.tileTilt / 40);
+          const dx1 = (0.5 - Math.abs(lu)) * cw, dy1 = (0.5 - Math.abs(lv)) * ch, a1 = pu / cw / (every || 1), b1 = pv / ch / (every * 2 || 1);
+          line = 0.8 * Math.max(cover(dx1, hw * 0.55, s), cover(dy1, hw * 0.55, s));
+          if (every) line = Math.max(line, cover(near(a1) * every * cw, hw * 1.5, s), cover(near(b1) * every * 2 * ch, hw * 1.7, s));
+          if (pins) { const q2 = Math.hypot((Math.abs(lu) - 0.25) * cw, (Math.abs(lv) - 0.25) * ch), rp = cell * 0.035; line = Math.max(line, pins * 0.8 * Math.min(1, rp * rp * 4 * s * s) * clamp((rp - q2) * s + 0.5, 0, 1)); }
+        } else if (wired) {
+          // small crossed lenses repeat the picture along each axis, like woven cloth
+          const fu = (pu / cw) * lens, fv = (pv / ch) * lens, iu = Math.floor(fu), iv = Math.floor(fv), au = 0.6 + 0.8 * hs(iu, 1, 50), av = 0.6 + 0.8 * hs(1, iv, 51);
+          const su = Math.sin(2 * Math.PI * fu), sv = Math.sin(2 * Math.PI * fv);
+          du -= repX * st * au * curvBoost * su; dv -= repY * st * av * curvBoost * sv;
+          dim = 1 + lp * 0.05 * (su * au * lx + sv * av * ly);
+          const wx = pu + wob * sampleN(nzT, pv / ch * 14, i * 0.01 + Math.round(pu / cw) * 37), wy = pv + wob * 1.3 * sampleN(nzT, pu / cw * 14, Math.round(pv / ch) * 53);
+          const ex = near(wx / cw) * cw, ey = near(wy / ch) * ch, sx = wx - Math.round(wx / cw) * cw, sy = wy - Math.round(wy / ch) * ch;
+          line = Math.max(cover(ex, hw, s), cover(ey, hw, s));
+          if (line) { // light runs along one side of each wire and gathers where wires cross
+            const knot = Math.max(0, 1 - Math.hypot(ex, ey) / (hw * 5 + 0.01)), along = 0.5 + 0.5 * sampleN(nzT, wx / cw * 40, wy / ch * 40);
+            glow = shine * clamp((ey < ex ? -sy : -sx) / (hw || 1) * 0.45 - 0.05 + 0.45 * along + knot * 0.6, 0, 1.1);
+          }
+        } else if (rolled) {
+          const pk = (0.35 + 0.65 * (1 - pVary) + 1.3 * pVary * hs(i, j, 60)) * pBend * st * curvBoost, edgeV = Math.abs(lv) * 2, edgeU = Math.min(1.25, (Math.abs(lu) * 2) / (1 - 0.5 * edgeV ** 3)); // narrower at the ends, so pebbles are oval
+          // bends little in the middle of a pebble and hard towards its rim
+          du += lu * cw * pk * (0.4 + 2.2 * edgeU ** 4); dv += lv * ch * pk * 0.3 * (0.3 + 1.6 * edgeV ** 4);
+          du += bell(i, j, 63) * cw * 2.6 * pVary * st * curvBoost; // no two pebbles aim quite the same way
+          const rim2 = Math.max(smooth(0.42, 1, edgeU), edgeV ** 14 * 0.4), out = Math.abs(rx) / cx; // the dark surroundings show at the rims near both sides
+          dim = 1 - side * smooth(0.5, 0.92, out) * 1.35 * smooth(0.12, 0.6, rim2 * (0.35 + 0.95 * hs(i, j, 61) + 0.25 * lu * (rx < 0 ? 1 : -1) * 2)) * 0.8 - (0.1 + 0.1 * hs(i, j, 62)) * rim2 * lp * (lu * lx > 0 ? 0.6 : 1.3);
+          dim = Math.max(0.04, dim);
+        }
         // back to frame space, output px
         DX[p] = (du * cs - dv * sn) * s * k; DY[p] = (du * sn + dv * cs) * s * k;
         // light: slope against the light direction, rim highlight and shadow, glints
         const fx = gu * cs - gv * sn, fy = gu * sn + gv * cs, raw = -(fx * lx + fy * ly), slope = raw / (1 + Math.abs(raw) * 0.35); // steep rims saturate instead of going black
         let shade = 1 + lp * 0.1 * slope * curvBoost;
         shade -= shK * rimv * Math.max(0, -slope) * 0.16;
-        shade = 1 + (shade - 1) * k;
+        shade = 1 + (shade * dim - 1) * k;
         SH[p] = shade;
-        let gl = 1 - Math.abs(slope * 0.5 - 0.6); gl = gl > 0 ? gl * gl : 0; gl *= gl; gl = gl * gl * gl; // ^12, a tight glint
+        if (special) {
+          LN[p] = line * k; LL[p] = glow;
+          // reach past the frame by folding back in, so edges do not turn into streaks
+          let tx = x + DX[p], ty = y + DY[p];
+          if (tx < 0) tx = -tx; if (tx > W - 1) tx = 2 * (W - 1) - tx; if (ty < 0) ty = -ty; if (ty > H - 1) ty = 2 * (H - 1) - ty;
+          DX[p] = tx - x; DY[p] = ty - y;
+        }
+        let gl = 1 - Math.abs(slope * (rolled ? 2.6 : 0.5) - 0.6); gl = gl > 0 ? gl * gl : 0; gl *= gl; gl = gl * gl * gl; // ^12, a tight glint
         SP[p] = k * (hiK * rimv * (slope > 0 ? slope : 0) * 0.55 + spK * gl * h * 0.5) * lp * 255;
         K[p] = k;
       }
     }
-    return { DX, DY, SH, SP, K };
+    return { DX, DY, SH, SP, K, LN, LL };
   });
 }
 
@@ -321,7 +403,7 @@ export function renderGlass(ctx, W, H, src, G, { transparent = false, time = 0, 
     const haze = G.diffusion > 0 ? softCopy(base, W, H, Math.max(2, 18 * s)) : null, dif = (G.diffusion / 100) * 0.6, hf = haze ? 1 / haze.f : 1;
     const ca = (G.chroma / 100) * 0.5, lmx = LW - 1.001, lmy = LH - 1.001;
     const tint = hexRgb(G.tint), to = G.tintOpacity / 100;
-    const DX = M.DX, DY = M.DY, SH = M.SH, SP = M.SP, KK = M.K;
+    const DX = M.DX, DY = M.DY, SH = M.SH, SP = M.SP, KK = M.K, LN = M.LN, LL = M.LL, lineC = hexRgb(G.lineColor);
     const off = kf < 1 ? 0.5 : 0, pick = (v, k) => { v = v * kf - off; return v < 0 ? 0 : v > k ? k : v; };
     for (let y = 0, p = 0; y < H; y++) for (let x = 0; x < W; x++, p++) {
       const dx = DX[p], dy = DY[p], q = p * 4;
@@ -332,7 +414,7 @@ export function renderGlass(ctx, W, H, src, G, { transparent = false, time = 0, 
       let r = look[a0] * w00 + look[a0 + 4] * w10 + look[a1] * w01 + look[a1 + 4] * w11;
       let g = look[a0 + 1] * w00 + look[a0 + 5] * w10 + look[a1 + 1] * w01 + look[a1 + 5] * w11;
       let b = look[a0 + 2] * w00 + look[a0 + 6] * w10 + look[a1 + 2] * w01 + look[a1 + 6] * w11;
-      const A = look[a0 + 3] * w00 + look[a0 + 7] * w10 + look[a1 + 3] * w01 + look[a1 + 7] * w11;
+      let A = look[a0 + 3] * w00 + look[a0 + 7] * w10 + look[a1 + 3] * w01 + look[a1 + 7] * w11;
       if (ca && (dx || dy)) { // red and blue bend a little more and less than green
         const rx = pick(x + dx * (1 + ca), lmx), ry = pick(y + dy * (1 + ca), lmy), bx = pick(x + dx * (1 - ca), lmx), by = pick(y + dy * (1 - ca), lmy);
         let ix = rx | 0, iy = ry | 0, u = rx - ix, v = ry - iy, c0 = (iy * LW + ix) * 4, c1 = c0 + LW * 4;
@@ -347,6 +429,13 @@ export function renderGlass(ctx, W, H, src, G, { transparent = false, time = 0, 
       const sh = SH[p], sp = SP[p];
       r = r * sh + sp; g = g * sh + sp; b = b * sh + sp;
       if (to) { const k = to * KK[p]; r += (r * tint[0] / 255 - r) * k + (tint[0] - 128) * k * 0.15; g += (g * tint[1] / 255 - g) * k + (tint[1] - 128) * k * 0.15; b += (b * tint[2] / 255 - b) * k + (tint[2] - 128) * k * 0.15; }
+      if (LN && LN[p] > 0) { // joints and wires lie on top of the glass
+        const L = LN[p], g2 = LL[p] * 190, under = A * (1 - L), all = transparent ? A : under + 255 * L;
+        if (all > 0) {
+          const kl = transparent ? L : (255 * L) / all;
+          r += (lineC[0] + g2 - r) * kl; g += (lineC[1] + g2 * 0.92 - g) * kl; b += (lineC[2] + g2 * 0.7 - b) * kl; A = all;
+        }
+      }
       // Effect Mix: 0 shows the corrected source, undistorted
       if (mix === 1) { o[q] = r; o[q + 1] = g; o[q + 2] = b; o[q + 3] = A; }
       else { o[q] = base[q] + (r - base[q]) * mix; o[q + 1] = base[q + 1] + (g - base[q + 1]) * mix; o[q + 2] = base[q + 2] + (b - base[q + 2]) * mix; o[q + 3] = base[q + 3] + (A - base[q + 3]) * mix; }

@@ -86,7 +86,7 @@ function bumps(size) {
 // Painted strokes as a change per pixel: +1 sharp, -1 blurred, 0 untouched. Later strokes
 // paint over earlier ones.
 let sc, sx;
-function strokeField(strokes, W, H) {
+export function strokeField(strokes, W, H) {
   if (!sc) { sc = document.createElement('canvas'); sx = sc.getContext('2d', { willReadFrequently: true }); }
   if (sc.width !== W || sc.height !== H) { sc.width = W; sc.height = H; }
   sx.globalAlpha = 1; sx.fillStyle = 'rgb(128,128,128)'; sx.fillRect(0, 0, W, H);

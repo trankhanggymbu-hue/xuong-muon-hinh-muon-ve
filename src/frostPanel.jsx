@@ -10,14 +10,35 @@ const r4 = (v) => Math.round(v * 10000) / 10000;
 
 /* ---------- brush layer over the preview ---------- */
 
-export function FrostPaint({ S, setMany, tool, setTool, frame }) {
+const FROST_TOOLS = {
+  sharp: { m: 1, color: '#3ddc84', text: 'Painting sharp areas: drag over what touches the glass.' },
+  blur: { m: -1, color: '#ff3427', text: 'Painting blur: drag over what should stay behind the glass.' },
+};
+// Brush shortcuts while painting: [ and ] resize, Esc stops, Cmd/Ctrl+Z undoes a stroke.
+export function useBrushKeys(S, setMany, tool, setTool) {
+  const live = useRef(); live.current = { S, setMany };
+  useEffect(() => {
+    if (!tool) return;
+    const k = (e) => {
+      const { S: s, setMany: sm } = live.current;
+      if (e.target.closest && e.target.closest('input,textarea')) return;
+      if (e.key === 'Escape') setTool(null);
+      else if (e.key === '[' || e.key === ']') sm({ brushSize: Math.min(30, Math.max(1, s.brushSize + (e.key === ']' ? 1 : -1))) });
+      else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && s.strokes && s.strokes.length) { e.preventDefault(); sm({ strokes: s.strokes.slice(0, -1) }); }
+    };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [tool]);
+}
+
+export function FrostPaint({ S, setMany, tool, setTool, frame, tools = FROST_TOOLS }) {
   const [pts, setPtsState] = useState([]), [cur, setCur] = useState(null), painting = useRef(false), line = useRef([]);
   const setPts = (f) => { line.current = typeof f === 'function' ? f(line.current) : f; setPtsState(line.current); }; // the ref keeps every point, however fast they arrive
   const norm = (e) => { const r = frame.current.getBoundingClientRect(); return [r4(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))), r4(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)))]; };
-  const commit = (p) => { if (p.length) setMany({ strokes: [...(S.strokes || []), { m: tool === 'sharp' ? 1 : -1, r: S.brushSize, a: S.brushStrength / 100, p }] }); setPts([]); };
+  const commit = (p) => { if (p.length) setMany({ strokes: [...(S.strokes || []), { m: tools[tool].m, t: tool, r: S.brushSize, a: S.brushStrength / 100, p }] }); setPts([]); };
   const box = frame.current ? frame.current.getBoundingClientRect() : { width: 1, height: 1 };
   const vw = 1000, vh = (1000 * box.height) / Math.max(1, box.width), w = (S.brushSize / 100) * vw;
-  const color = tool === 'sharp' ? '#3ddc84' : '#ff3427';
+  const color = tools[tool].color;
   return <div className="draw-pad frost-pad" style={{ boxShadow: `inset 0 0 0 2px ${color}` }}
     onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); painting.current = true; setPts([norm(e)]); }}
     onPointerMove={(e) => {
@@ -32,7 +53,7 @@ export function FrostPaint({ S, setMany, tool, setTool, frame }) {
         style={{ fill: 'none', stroke: color, strokeOpacity: 0.45, strokeWidth: w, strokeLinecap: 'round', strokeLinejoin: 'round' }} />}
       {cur && <circle cx={cur[0] * vw} cy={cur[1] * vh} r={w / 2} style={{ fill: 'none', stroke: '#fff', strokeWidth: 1.5 }} vectorEffect="non-scaling-stroke" />}
     </svg>
-    <p>{tool === 'sharp' ? 'Painting sharp areas: drag over what touches the glass.' : 'Painting blur: drag over what should stay behind the glass.'} [ and ] change the brush size, Esc stops painting.
+    <p>{tools[tool].text} [ and ] change the brush size, Esc stops painting.
       <button onClick={() => setTool(null)} onPointerDown={(e) => e.stopPropagation()}>Done</button></p>
   </div>;
 }
@@ -59,20 +80,7 @@ export function FrostPanel({ S, set, setMany, resetKeys, frame, isVideo, slider,
   const [thumbs, setThumbs] = useState(0);
   useEffect(() => { setThumbs((n) => n + 1); }, [srcKey]);
   const strokes = S.strokes || [], auto = S.sharpSource !== 'none';
-  // Brush shortcuts while painting: [ and ] resize, Esc stops, Cmd/Ctrl+Z undoes a stroke.
-  const live = useRef(); live.current = { S, setMany, tool };
-  useEffect(() => {
-    if (!tool) return;
-    const k = (e) => {
-      const { S: s, setMany: sm } = live.current;
-      if (e.target.closest && e.target.closest('input,textarea')) return;
-      if (e.key === 'Escape') setTool(null);
-      else if (e.key === '[' || e.key === ']') sm({ brushSize: Math.min(30, Math.max(1, s.brushSize + (e.key === ']' ? 1 : -1))) });
-      else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && s.strokes && s.strokes.length) { e.preventDefault(); sm({ strokes: s.strokes.slice(0, -1) }); }
-    };
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
-  }, [tool]);
+  useBrushKeys(S, setMany, tool, setTool);
 
   return <>
     <Fold title="Presets" open>
